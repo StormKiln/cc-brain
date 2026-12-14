@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Show or set the default issue tracker in ~/.cc-brain/config.json (key "tracker").
+
+  tracker.py                                     show the current default
+  tracker.py --kind github
+  tracker.py --kind jira --project ABC [--site example.atlassian.net]
+  tracker.py --kind markdown [--dir docs/issues]  (--dir is relative to each repo)
+
+Keeps every other key in config.json and writes it atomically. On invalid
+input it exits 1 and changes nothing.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import tempfile
+from pathlib import Path, PurePosixPath
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from brain import tasks_dir  # noqa: E402  (one definition of ~/.cc-brain)
+
+KINDS = ("github", "jira", "markdown")
+DEFAULT_DIR = "docs/issues"
+PROJECT = re.compile(r"[A-Z][A-Z0-9_]+")
+SITE = re.compile(r"[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?")
+
+
+class TrackerError(Exception):
+    pass
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message: str):
+        print(f"error: {message}", file=sys.stderr)
+        sys.exit(1)
+
+
+def config_path() -> Path:
+    return tasks_dir().parent / "config.json"
+
+
+def read_config(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text())
+    except json.JSONDecodeError as e:
+        raise TrackerError(f"{path} is not valid JSON ({e}); fix it by hand, nothing was changed") from None
+    if not isinstance(data, dict):
+        raise TrackerError(f"{path} must be a JSON object; fix it by hand, nothing was changed")
+    return data
+
+
+def write_config(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".config.json.")
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(json.dumps(data, indent=2) + "\n")
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def build_tracker(kind: str, project: str | None, site: str | None, directory: str | None) -> dict:
+    """Validate the arguments for `kind` and return the value to store."""
+    given = {"--project": project, "--site": site, "--dir": directory}
+    allowed = {"jira": ("--project", "--site"), "markdown": ("--dir",)}.get(kind, ())
+    stray = [flag for flag, value in given.items() if value is not None and flag not in allowed]
+    if stray:
+        raise TrackerError(f"{', '.join(stray)} does not apply to --kind {kind}")
+    if kind == "github":
+        return {"kind": kind}
+    if kind == "jira":
+        if not project:
+            raise TrackerError("--kind jira needs --project (the Jira project key, e.g. ABC)")
+        if not PROJECT.fullmatch(project):
+            raise TrackerError(f"--project {project!r} must match [A-Z][A-Z0-9_]+, e.g. ABC")
+        if site is not None and not SITE.fullmatch(site):
+            raise TrackerError(f"--site {site!r} must be a host name such as example.atlassian.net")
+        return {"kind": kind, "project": project, **({"site": site} if site else {})}
+    directory = DEFAULT_DIR if directory is None else directory
+    path = PurePosixPath(directory)
+    if not directory or path.is_absolute() or directory.startswith("~") or ".." in path.parts:
+        raise TrackerError(f"--dir {directory!r} must be a relative path, inside the repo, with no '..'")
+    return {"kind": kind, "dir": directory}
+
+
+def main(argv: list[str]) -> int:
+    parser = Parser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--kind", choices=KINDS)
+    parser.add_argument("--project")
+    parser.add_argument("--site")
+    parser.add_argument("--dir")
+    args = parser.parse_args(argv)
+    path = config_path()
+    try:
+        config = read_config(path)
+        if args.kind is None:
+            if any(v is not None for v in (args.project, args.site, args.dir)):
+                raise TrackerError("--project, --site and --dir need --kind")
+            print(json.dumps(config["tracker"]) if "tracker" in config else "none set")
+            return 0
+        config["tracker"] = build_tracker(args.kind, args.project, args.site, args.dir)
+        write_config(path, config)
+    except TrackerError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"set tracker = {json.dumps(config['tracker'])} in {path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

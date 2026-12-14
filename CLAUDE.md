@@ -10,7 +10,10 @@ Personas, guidance and tooling for multi-agent work with Claude Code and herdr.
 - `scripts/` is Python 3 standard library only.
 - If you add or rename a persona, update `SPECIALISTS` in `scripts/brain.py`,
   the Orchestrator's `Agent(...)` list and roster, `personas/README.md`, and
-  the tests.
+  the tests, and add the persona to at least one pipeline (`make check` fails
+  for a persona no pipeline uses).
+- `pipelines/*.md` is the source of truth for pipelines. `docs/pipelines.md`
+  is generated from it: run `make docs`, never edit it by hand.
 - Docs describe what was verified; say which versions they were checked
   against.
 
