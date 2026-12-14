@@ -708,7 +708,20 @@ def cmd_install(args: argparse.Namespace) -> int:
                   "run `make update` to pull", file=sys.stderr)
         if not os.environ.get("BRAIN_FROM_HOOK"):
             print(f"git hooks        -> {hooks_dir} (a pull reinstalls)")
+    ask_for_tracker()
     return 1 if conflicts else 0
+
+
+def ask_for_tracker() -> None:
+    """On an interactive install with no default tracker yet, ask for one. Never from the pull hook."""
+    if os.environ.get("BRAIN_FROM_HOOK") or not sys.stdin.isatty():
+        return
+    import tracker  # here, not at the top: tracker imports brain
+    if tracker.current() is None:
+        try:
+            tracker.prompt()
+        except (EOFError, KeyboardInterrupt):
+            print("\nSkipped. Set it any time with `make tracker`.")
 
 
 def on_path(directory: Path) -> bool:

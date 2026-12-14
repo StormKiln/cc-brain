@@ -326,7 +326,7 @@ class PullReinstallsTests(unittest.TestCase):
             self.git(upstream, "commit", "-qm", "init")
             self.git(tmp, "clone", "-q", str(upstream), "clone")
             clone = tmp / "clone"
-            subprocess.run([sys.executable, "scripts/brain.py", "install"], cwd=clone, env=self.env,
+            subprocess.run([sys.executable, "scripts/brain.py", "install"], cwd=clone, env=self.env, stdin=subprocess.DEVNULL,
                            check=True, capture_output=True)
 
             persona = upstream / "personas" / "tester.md"
@@ -761,6 +761,64 @@ class MarkdownStructureTests(PipelineFixture):
     def test_docs_explain_the_steps_notation(self):
         self.assertIn(brain.STEPS_LEGEND, brain.render_docs(brain.load_pipelines()))
 
+
+
+class TrackerPromptTests(unittest.TestCase):
+    """`make install` asks for a tracker when none is set, interactively only."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        patcher = mock.patch.dict(os.environ, {"BRAIN_HOME": str(self.home)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        sys.path.insert(0, str(ROOT / "scripts"))
+        self.addCleanup(sys.path.remove, str(ROOT / "scripts"))
+        import tracker
+        self.tracker = tracker
+
+    def answer(self, *answers: str):
+        replies = iter(answers)
+        said: list[str] = []
+        result = self.tracker.prompt(ask=lambda _: next(replies), say=said.append)
+        return result, said
+
+    def test_each_choice_is_stored(self):
+        cases = [(("1",), {"kind": "github"}),
+                 (("2", "ABC", "example.atlassian.net"), {"kind": "jira", "project": "ABC", "site": "example.atlassian.net"}),
+                 (("3", ""), {"kind": "markdown", "dir": "docs/issues"}),
+                 (("markdown", "notes"), {"kind": "markdown", "dir": "notes"})]
+        for answers, expected in cases:
+            self.assertEqual(self.answer(*answers)[0], expected, answers)
+            self.assertEqual(self.tracker.current(), expected)
+
+    def test_enter_skips_and_stores_nothing(self):
+        result, said = self.answer("")
+        self.assertIsNone(result)
+        self.assertIsNone(self.tracker.current())
+        self.assertTrue(any("make tracker" in s for s in said))
+
+    def test_bad_answers_are_asked_again(self):
+        result, said = self.answer("9", "2", "abc", "", "2", "ABC", "")
+        self.assertEqual(result, {"kind": "jira", "project": "ABC"})
+        self.assertTrue(any("1, 2 or 3" in s for s in said))
+        self.assertTrue(any(s.startswith("error:") for s in said))
+
+    def test_install_asks_only_when_interactive_unset_and_not_from_the_hook(self):
+        with mock.patch.object(self.tracker, "prompt") as prompt, mock.patch.object(sys.stdin, "isatty", return_value=False):
+            brain.ask_for_tracker()
+            prompt.assert_not_called()
+        with mock.patch.object(self.tracker, "prompt") as prompt, mock.patch.object(sys.stdin, "isatty", return_value=True):
+            with mock.patch.dict(os.environ, {"BRAIN_FROM_HOOK": "1"}):
+                brain.ask_for_tracker()
+            prompt.assert_not_called()
+            brain.ask_for_tracker()
+            prompt.assert_called_once()
+        self.answer("1")
+        with mock.patch.object(self.tracker, "prompt") as prompt, mock.patch.object(sys.stdin, "isatty", return_value=True):
+            brain.ask_for_tracker()
+            prompt.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()

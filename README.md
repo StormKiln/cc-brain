@@ -65,6 +65,31 @@ starts `claude --agent orchestrator` in auto mode with the work-packet folder
 `~/.cc-brain/tasks` attached. To start every session as the Orchestrator, and for the herdr setup, see
 [docs/setup.md](docs/setup.md).
 
+### Your tracker
+
+The team works from **work items** in whichever tracker you use: GitHub
+issues, Jira, or Markdown files in each repo. The Product Manager files them
+there, every run links its branch and PR to one, and the Release Engineer
+builds release notes from them. The first time you run `make install` in a
+terminal, it asks which one you use; press Enter to skip, and the team uses
+GitHub issues for repos on GitHub and Markdown files (`docs/issues/`)
+elsewhere. Change it any time:
+
+```bash
+make tracker KIND=github
+make tracker KIND=jira PROJECT=ABC SITE=example.atlassian.net
+make tracker KIND=markdown DIR=docs/issues
+make tracker            # show the current setting
+```
+
+A repo can override your default with a line in its `CLAUDE.md`, such as
+`Tracker: jira ABC example.atlassian.net`. Writing to GitHub or Jira is
+visible to others, so the Orchestrator asks before the first change in each
+run. Details, including what Jira needs, are in
+[docs/trackers.md](docs/trackers.md).
+
+### Let Claude set you up
+
 Or let Claude do it: after cloning, run `claude` in the clone and say "set me
 up". The repo's [`CLAUDE.md`](CLAUDE.md) has it check your Claude Code version,
 run the installer, verify the result and ask before anything that changes
