@@ -4,48 +4,51 @@ The Orchestrator's persona ([`personas/orchestrator.md`](../personas/orchestrato
 is the authoritative playbook. This page explains the moving parts and why
 they are built this way.
 
-## Tracks
+## Pipelines
 
-Not every request needs eleven personas. The Orchestrator picks a track and says
-which personas it skips and why.
+Every kind of request has a semi-fixed pipeline: an ordered list of steps,
+some optional, defined in [`pipelines/`](../pipelines/) and listed in full,
+with an example brief each, in [pipelines.md](pipelines.md). The
+Orchestrator picks the pipeline at intake, tells you which optional steps it
+will run or skip and why, and runs the required steps in order. It can change
+a pipeline for one run, but only by telling you and logging the reason.
 
-| Track | Example | Personas |
-|---|---|---|
-| Scoping | a quick chat about an idea | Product Manager → Adversarial Evaluator → you approve → issues filed |
-| Feature | "Add saved searches to the dashboard" | all that apply (see below) |
-| Platform | "Move the build to OIDC", "Add a private link to the database" | Architect (if significant) → Platform Engineer → Adversarial Evaluator → SDET |
-| Fix | a stack trace, a flaky test, a slow endpoint | SDET → gates |
-| Hardening | "Is the invite flow secure?" | Adversarial Evaluator (security focus) → SDET |
-| Docs | "Document the export API" | Tech Writer → Adversarial Evaluator |
-| Release comms | "Release notes for 4.2" | Marketeer (+ Tech Writer) → Adversarial Evaluator |
-| Question | "Should we use X or Y?" | Orchestrator, or one Architect brief |
+| Pipeline | For |
+|---|---|
+| `scoping` | an idea that isn't yet a work item |
+| `feature` | a new capability or user-visible change |
+| `ui` | a change mostly about what people see |
+| `bug` | behaviour that's wrong |
+| `performance` | something measurably too slow or costly |
+| `security-review` | "is X secure?", as a review on its own |
+| `schema` | a database, data format or public contract change |
+| `ci` | CI, build, infrastructure and deploy pipelines |
+| `docs` | documentation-only work |
+| `pr-review` | reviewing someone else's pull request |
+| `spike` | a question to answer before building |
+| `trivial` | a typo, copy or one-line config change |
+| `release` | cutting and shipping a release |
 
-Work starts from GitHub issues. Hand the Orchestrator an issue and its
-acceptance criteria become the run's definition of done; hand it a chat or an
-idea and it runs Scoping first, shows you the draft issues, and files them
-once you approve. Each issue then gets its own run, branch and PR
-(`Closes #<n>`), and the Product Manager checks the result against the
-issue's acceptance criteria before the PR.
-
-Some personas apply only to some changes:
-
-- **UX Designer**: changes to a user interface (a web, mobile or
-  desktop frontend). Skipped for packages with no UI, such as libraries and
-  services that ship only an API and an MCP server. There the Architect and Tech Writer treat the API
-  and the MCP tools as the product, with guidance for both in their personas.
-- **Platform Engineer**: any change to infrastructure, networking, CI, build
-  or deploy, in any track. It proves changes with plans and dry runs; a real
-  apply or deploy needs your yes for that environment.
+Work starts from a **work item** in whichever tracker your team uses: GitHub
+issues, Jira, or Markdown files in the repo (see [trackers.md](trackers.md)).
+Hand the Orchestrator a work item and its acceptance criteria become the
+run's definition of done; hand it an idea and it runs `scoping` first, shows
+you the drafts, and files them once you approve. Each item then gets its own
+run, branch and PR, and the Product Manager checks the result against the
+item's acceptance criteria before it ships.
 
 ## Gates
 
-Creators make things; the Adversarial Evaluator judges them. It never fixes
-what it finds, so its judgement stays independent.
+Creators make things; the Code Reviewer and the Adversarial Evaluator judge
+them. Neither can edit files, so their judgement stays independent.
 
-- **Scope gate**: the Product Manager's draft issues, before you see them.
+- **Scope gate**: the Product Manager's draft work items, before you see them.
 - **Design gate**: the Architect's `design.md` (and the UX Designer's
   `ux.md`), before any code.
-- **Code gate**, security included: after the Tester.
+- **Code review**: the Code Reviewer checks fit, readability and diff
+  hygiene, after the Tester.
+- **Code gate**, security included: the Adversarial Evaluator, after the
+  code review.
 - **UX review**: the UX Designer runs a changed UI locally and checks it
   against `ux.md`, in parallel with the code gate.
 - **Content gate**: docs and marketing.
@@ -63,14 +66,16 @@ Every run gets a folder outside the repo, `~/.cc-brain/tasks/<repo>/<slug>/`:
 
 ```text
 ~/.cc-brain/tasks/<repo>/<slug>/
-├── README.md            request, issue, track, plan, decisions, run log
-├── issues.md            Product Manager (Scoping)
+├── README.md            request, pipeline, tracker and work item, plan, decisions, run log
+├── issues.md            Product Manager (scoping drafts)
 ├── design.md            Architect
 ├── ux.md, ux-review.md  UX Designer, plus ux/ screenshots
 ├── implementation.md    Engineer
 ├── platform.md          Platform Engineer
 ├── test-report.md       Tester
-├── sdet-<issue>.md      SDET, one per issue
+├── sdet-<issue>.md      SDET, one per defect
+├── perf-baseline.md     SDET (performance runs)
+├── release.md           Release Engineer
 ├── docs-report.md       Tech Writer
 ├── acceptance.md        Product Manager, at close
 ├── gates/               Adversarial Evaluator verdicts, filed by the Orchestrator
@@ -99,7 +104,7 @@ the session's allowed directories, so writing there doesn't prompt.
    Orchestrator's mode); nothing runs in `bypassPermissions`.
 2. **The persona's tools**, enforced by Claude Code:
    - only the Orchestrator has the `Agent` tool, and it can spawn only the
-     ten specialists;
+     twelve specialists;
    - no specialist can use the `claude-code-remote` (cloud sessions,
      scheduled tasks) or `computer-use` MCP servers;
    - the Adversarial Evaluator has no `Write`, `Edit` or `NotebookEdit`.
