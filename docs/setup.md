@@ -97,7 +97,7 @@ The launcher is a small POSIX `sh` script. It creates `~/.cc-brain/tasks` and
 runs:
 
 ```sh
-claude --agent orchestrator --permission-mode auto --add-dir ~/.cc-brain/tasks "$@"
+claude --agent orchestrator --permission-mode auto --add-dir="$HOME/.cc-brain/tasks" "$@"
 ```
 
 so the Orchestrator starts in auto mode with access to the work packets.

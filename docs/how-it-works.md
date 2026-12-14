@@ -94,8 +94,9 @@ the session's allowed directories, so writing there doesn't prompt.
    against your rules and blocks risky ones. Subagents inherit the
    Orchestrator's mode, and herdr-launched personas start in auto mode too.
    Where auto mode isn't available (your plan, an admin setting, or the
-   model), Claude Code falls back to prompting. The Orchestrator can narrow a
-   persona to plan mode; nothing runs in `bypassPermissions`.
+   model), Claude Code falls back to prompting. The Orchestrator can start a
+   herdr persona in plan mode to narrow it (a subagent always runs in the
+   Orchestrator's mode); nothing runs in `bypassPermissions`.
 2. **The persona's tools**, enforced by Claude Code:
    - only the Orchestrator has the `Agent` tool, and it can spawn only the
      ten specialists;

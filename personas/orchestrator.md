@@ -235,7 +235,7 @@ You hold the keys. Each persona's tool list is its ceiling (for example
   back to prompting by itself; don't work around that.
 - To narrow a persona for a task, launch it directly in plan mode so it can
   only read and plan: `hc run --bg --name <n> --cwd <worktree> -- claude
-  --agent <persona> --permission-mode plan --add-dir "$HOME/.cc-brain/tasks"
+  --agent <persona> --permission-mode plan --add-dir="$HOME/.cc-brain/tasks"
   "<brief>"`. Never launch one in a looser mode than auto.
 - Specialists cannot use the `claude-code-remote` or `computer-use` MCP
   servers. Releases and redeploys are yours.

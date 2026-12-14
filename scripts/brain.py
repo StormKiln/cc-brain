@@ -207,8 +207,11 @@ def render_agent(p: Persona, protocol: str) -> str:
 
 
 def session_flags() -> str:
-    """Flags every cc-brain session gets: its permission mode and the tasks folder."""
-    return f"--permission-mode {PERMISSION_MODE} --add-dir {shlex.quote(str(tasks_dir()))}"
+    """Flags every cc-brain session gets: its permission mode and the tasks folder.
+
+    `--add-dir` takes several values, so `--add-dir <dir> "prompt"` would read
+    the prompt as a second folder; the `=` form ends the list."""
+    return f"--permission-mode {PERMISSION_MODE} --add-dir={shlex.quote(str(tasks_dir()))}"
 
 
 def launch_command(p: Persona) -> str:
@@ -288,7 +291,7 @@ def link_all(source_dir: Path, target_dir: Path, pattern: str = "*.md") -> list[
     target_dir.mkdir(parents=True, exist_ok=True)
     conflicts = []
     wanted = {s.name for s in source_dir.glob(pattern)}
-    for stale in target_dir.glob(pattern):
+    for stale in matching(target_dir, pattern):
         if stale.name not in wanted and ours(stale) and not stale.exists():
             stale.unlink()  # a persona that was renamed or removed
     for source in sorted(source_dir.glob(pattern)):
@@ -302,10 +305,19 @@ def link_all(source_dir: Path, target_dir: Path, pattern: str = "*.md") -> list[
     return conflicts
 
 
+def matching(directory: Path, pattern: str) -> list[Path]:
+    # A literal name is checked directly: before Python 3.12, glob() skips a
+    # broken symlink with that exact name.
+    if not any(c in pattern for c in "*?["):
+        path = directory / pattern
+        return [path] if path.exists() or path.is_symlink() else []
+    return list(directory.glob(pattern))
+
+
 def unlink_all(target_dir: Path, pattern: str = "*.md") -> int:
     removed = 0
     if target_dir.is_dir():
-        for target in target_dir.glob(pattern):
+        for target in matching(target_dir, pattern):
             if ours(target):
                 target.unlink()
                 removed += 1
@@ -416,7 +428,8 @@ def cmd_install(args: argparse.Namespace) -> int:
     tasks_dir().mkdir(parents=True, exist_ok=True)
     print(f"linked agents    -> {claude_agents_dir()}")
     print(f"linked templates -> {herdr_templates_dir()}")
-    print(f"linked launcher  -> {bin_dir() / LAUNCHER}")
+    if str(bin_dir() / LAUNCHER) not in conflicts:
+        print(f"linked launcher  -> {bin_dir() / LAUNCHER}")
     print(f"work packets     -> {tasks_dir()}")
     if not on_path(bin_dir()) and not os.environ.get("BRAIN_FROM_HOOK"):
         print(f"note: {bin_dir()} is not on your PATH, so `{LAUNCHER}` won't be found; "
@@ -437,7 +450,8 @@ def cmd_install(args: argparse.Namespace) -> int:
 
 def on_path(directory: Path) -> bool:
     entries = os.environ.get("PATH", "").split(os.pathsep)
-    return any(e and Path(e).expanduser().resolve() == directory.resolve() for e in entries)
+    # No expanduser: a literal `~` in PATH is not expanded by most shells' lookup.
+    return any(e and Path(e).resolve() == directory.resolve() for e in entries)
 
 
 def cmd_uninstall(_: argparse.Namespace) -> int:

@@ -120,7 +120,7 @@ class RenderTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"BRAIN_HOME": "/h"}):
             text = brain.render_template(personas_by_name()["architect"])
         self.assertIn("command: claude --agent architect --effort high "
-                      "--permission-mode auto --add-dir /h/.cc-brain/tasks\n", text)
+                      "--permission-mode auto --add-dir=/h/.cc-brain/tasks\n", text)
         self.assertNotIn("<!--", text)  # herdr would send it as part of the task
 
     def test_rendered_frontmatter_round_trips(self):
@@ -150,8 +150,10 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual(out.returncode, 0, out.stderr)
             tasks = home / ".cc-brain" / "tasks"
             self.assertTrue(tasks.is_dir())
+            # `--add-dir` is variadic in claude: it must be one `--add-dir=<dir>`
+            # argument, or the prompt after it is read as another folder.
             self.assertEqual(out.stdout.splitlines(), ["--agent", "orchestrator", "--permission-mode", "auto",
-                                                       "--add-dir", str(tasks), "fix #12", "--resume"])
+                                                       f"--add-dir={tasks}", "fix #12", "--resume"])
 
 
 class InstallTests(unittest.TestCase):
@@ -202,6 +204,13 @@ class InstallTests(unittest.TestCase):
         self.uninstall()
         self.assertEqual(theirs.read_text(), "#!/bin/sh\necho mine\n")
         self.assertTrue((bin_dir / "other-tool").exists())
+
+    def test_uninstall_removes_a_broken_launcher_link(self):
+        bin_dir = brain.bin_dir()
+        bin_dir.mkdir(parents=True)
+        gone = self.tmp / "removed-worktree" / "build" / "bin" / brain.LAUNCHER
+        (bin_dir / brain.LAUNCHER).symlink_to(gone)
+        self.assertEqual(brain.unlink_all(bin_dir, brain.LAUNCHER), 1)
 
     def test_foreign_files_and_links_are_never_replaced_or_removed(self):
         self.agents.mkdir(parents=True)
@@ -350,6 +359,30 @@ class SetDefaultAgentTests(unittest.TestCase):
             self.assertEqual(dirs, ["/srv/data", str(home / ".cc-brain" / "tasks")])
             self.run_script(home, "--unset")
             self.assertEqual(json.loads(settings.read_text()), mine)
+
+    def test_malformed_permissions_are_refused_without_a_backup(self):
+        for bad in ({"permissions": None}, {"permissions": []}, {"permissions": {"additionalDirectories": "/srv"}}):
+            with tempfile.TemporaryDirectory() as tmp:
+                home = Path(tmp)
+                (home / ".claude" / "agents").mkdir(parents=True)
+                (home / ".claude" / "agents" / "orchestrator.md").write_text("x")
+                settings = home / ".claude" / "settings.json"
+                settings.write_text(json.dumps(bad))
+                result = self.run_script(home, "orchestrator")
+                self.assertEqual(result.returncode, 1, bad)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual(json.loads(settings.read_text()), bad)
+                self.assertEqual(list(settings.parent.glob("settings.json.bak-*")), [])
+
+    def test_unset_keeps_empty_containers_it_did_not_empty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            settings = home / ".claude" / "settings.json"
+            settings.parent.mkdir(parents=True)
+            mine = {"agent": "orchestrator", "permissions": {"additionalDirectories": []}}
+            settings.write_text(json.dumps(mine))
+            self.run_script(home, "--unset")
+            self.assertEqual(json.loads(settings.read_text()), {"permissions": {"additionalDirectories": []}})
 
     def test_refuses_an_agent_that_is_not_installed(self):
         with tempfile.TemporaryDirectory() as tmp:
