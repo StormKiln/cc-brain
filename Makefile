@@ -1,16 +1,22 @@
 PYTHON ?= python3
 BRAIN  := $(PYTHON) scripts/brain.py
 
-.PHONY: help check render install update uninstall status test set-default-agent unset-default-agent
+.PHONY: help check render docs tracker install update uninstall status test set-default-agent unset-default-agent
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
 
-check: ## Validate persona frontmatter, names and permission rules
+check: ## Validate personas, pipelines and permission rules; fail if docs/pipelines.md is stale
 	@$(BRAIN) check
 
 render: ## Build Claude agents and herdr templates into build/
 	@$(BRAIN) render
+
+docs: ## Regenerate docs/pipelines.md from pipelines/*.md
+	@$(BRAIN) docs
+
+tracker: ## Show or set the default tracker: make tracker [KIND=github|jira|markdown PROJECT=ABC SITE=host DIR=docs/issues]
+	@$(PYTHON) scripts/tracker.py $(if $(KIND),--kind '$(KIND)') $(if $(PROJECT),--project '$(PROJECT)') $(if $(SITE),--site '$(SITE)') $(if $(DIR),--dir '$(DIR)')
 
 install: ## Render, symlink into ~/.claude/agents and ~/.config/herdr-core/templates, add the pull hooks
 	@$(BRAIN) install

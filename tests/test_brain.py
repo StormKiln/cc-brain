@@ -1,4 +1,4 @@
-"""Tests for scripts/brain.py and scripts/set_default_agent.py.
+"""Tests for scripts/brain.py, scripts/tracker.py and scripts/set_default_agent.py.
 
 The real personas must pass the checks, broken ones must fail, and install /
 uninstall must only ever touch links into a cc-brain build/ folder. Tests
@@ -78,6 +78,21 @@ class CheckTests(unittest.TestCase):
         errors = errors_after("engineer", permissionMode="bypassPermissions")
         self.assertTrue(any("skips every permission check" in e for e in errors), errors)
         self.assertEqual(errors_after("engineer", permissionMode="acceptEdits"), [])
+
+    def test_code_reviewer_is_read_only(self):
+        self.assertIn("code-reviewer", brain.READ_ONLY)
+        errors = errors_after("code-reviewer", disallowedTools="Agent, mcp__claude-code-remote, mcp__computer-use")
+        self.assertTrue(any("code-reviewer" in e and "read-only" in e for e in errors), errors)
+
+    def test_orchestrator_must_know_the_new_specialists(self):
+        for name in ("code-reviewer", "release-engineer"):
+            ps = personas_by_name()
+            ps["orchestrator"] = replace(ps["orchestrator"], body=ps["orchestrator"].body.replace(f"| `{name}` |", "| x |"))
+            errors = brain.check(list(ps.values()))
+            self.assertTrue(any(f"team table has no row for ['{name}']" in e for e in errors), errors)
+            tools = personas_by_name()["orchestrator"].meta["tools"].replace(f"{name}, ", "")
+            errors = errors_after("orchestrator", tools=tools)
+            self.assertTrue(any(f"missing ['{name}']" in e for e in errors), errors)
 
     def test_missing_persona_fails(self):
         ps = personas_by_name()
@@ -189,10 +204,10 @@ class InstallTests(unittest.TestCase):
 
     def test_install_links_everything_and_uninstall_removes_it(self):
         self.assertEqual(self.install(), [])
-        self.assertEqual(len(list(self.agents.glob("*.md"))), 11)
-        self.assertEqual(len(list(brain.herdr_templates_dir().glob("*.md"))), 11)
+        self.assertEqual(len(list(self.agents.glob("*.md"))), 13)
+        self.assertEqual(len(list(brain.herdr_templates_dir().glob("*.md"))), 13)
         self.assertTrue(os.access(brain.bin_dir() / brain.LAUNCHER, os.X_OK))
-        self.assertEqual(self.uninstall(), 23)
+        self.assertEqual(self.uninstall(), 27)
 
     def test_the_users_own_files_in_their_bin_folder_are_left_alone(self):
         bin_dir = brain.bin_dir()
@@ -240,7 +255,7 @@ class InstallTests(unittest.TestCase):
         link.symlink_to(target)
 
         self.assertEqual(self.install(), [str(link)])
-        self.assertEqual(brain.unlink_all(self.agents), 10)
+        self.assertEqual(brain.unlink_all(self.agents), 12)
         self.assertEqual(link.resolve(), target.resolve())
 
     def test_relative_links_resolve_against_the_link_folder(self):
@@ -303,7 +318,7 @@ class PullReinstallsTests(unittest.TestCase):
                         "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
                         "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
             upstream = tmp / "upstream"
-            for part in ("personas", "scripts"):
+            for part in ("personas", "pipelines", "scripts"):
                 shutil.copytree(ROOT / part, upstream / part)
             self.git(upstream, "init", "-q", "-b", "main")
             self.git(upstream, "add", ".")
@@ -389,6 +404,291 @@ class SetDefaultAgentTests(unittest.TestCase):
             result = self.run_script(Path(tmp), "--help")
             self.assertEqual(result.returncode, 1)
             self.assertFalse((Path(tmp) / ".claude" / "settings.json").exists())
+
+
+
+class PipelineFixture(unittest.TestCase):
+    """Pipelines copied into a temp folder that PIPELINES_DIR points at, so a test can break them."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.dir = self.tmp / "pipelines"
+        shutil.copytree(ROOT / "pipelines", self.dir)
+        patcher = mock.patch.object(brain, "PIPELINES_DIR", self.dir)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def write(self, name: str, steps: str | None = None, text: str | None = None, **meta: str) -> None:
+        fields = {"name": name, "title": "T", "when": "W.", "steps": steps or "engineer", **meta}
+        header = "\n".join(f"{k}: {v}" for k, v in fields.items() if v is not None)
+        (self.dir / f"{name}.md").write_text(text if text is not None else f"---\n{header}\n---\n\nbody\n")
+
+    def errors(self) -> list[str]:
+        return brain.check_pipelines()
+
+
+class PipelineCheckTests(PipelineFixture):
+    def test_repo_pipelines_pass_and_cover_every_specialist(self):
+        self.assertEqual(brain.check(brain.load()), [])
+        self.assertEqual([p.name for p in brain.load_pipelines()], list(brain.PIPELINES))
+
+    def test_new_personas_are_registered(self):
+        specialists = brain.SPECIALISTS
+        self.assertEqual(specialists.index("code-reviewer"), specialists.index("tester") + 1)
+        self.assertEqual(specialists.index("release-engineer"), specialists.index("adversarial-evaluator") + 1)
+        self.assertEqual(len(brain.PIPELINES), 13)
+
+    def test_missing_and_extra_pipeline_files_fail(self):
+        (self.dir / "spike.md").unlink()
+        self.write("bonus")
+        errors = self.errors()
+        self.assertTrue(any("no file for ['spike']" in e for e in errors), errors)
+        self.assertTrue(any("unexpected files ['bonus']" in e for e in errors), errors)
+
+    def test_missing_pipelines_folder_fails(self):
+        with mock.patch.object(brain, "PIPELINES_DIR", self.tmp / "nope"):
+            self.assertTrue(any("no file for" in e for e in brain.check_pipelines()))
+
+    def test_missing_empty_and_unknown_keys_fail(self):
+        self.write("spike", title=None)
+        self.assertTrue(any("spike.md: missing frontmatter keys ['title']" in e for e in self.errors()))
+        self.write("spike", when="")
+        self.assertTrue(any("missing frontmatter keys ['when']" in e for e in self.errors()))
+        self.write("spike", colour="red")
+        self.assertTrue(any("unknown frontmatter keys ['colour']" in e for e in self.errors()))
+
+    def test_name_must_match_the_file(self):
+        self.write("spike", text="---\nname: other\ntitle: T\nwhen: W.\nsteps: architect\n---\nbody\n")
+        self.assertTrue(any("name 'other' must match the file name 'spike'" in e for e in self.errors()))
+
+    def test_a_file_without_frontmatter_is_reported_not_raised(self):
+        self.write("spike", text="# nothing\n")
+        self.assertTrue(any("spike.md: missing '---' frontmatter" in e for e in self.errors()))
+
+    def test_malformed_steps_fail_with_a_useful_error(self):
+        cases = {
+            "architect > > engineer": "empty stage",
+            "architect >": "empty stage",
+            "architect + > engineer": "empty step",
+            "architect > wizard": "unknown actor 'wizard'",
+            "architect:Design": "label 'Design' must match",
+            "architect:": "label '' must match",
+            "architect:a_b": "label 'a_b' must match",
+            "architect?:design": "'?' may only end a step",
+            "architect?? > engineer": "'?' may only end a step",
+            "architect:design?? ": "'?' may only end a step",
+        }
+        for steps, expected in cases.items():
+            self.write("spike", steps)
+            errors = self.errors()
+            self.assertTrue(any("spike.md" in e and expected in e for e in errors), (steps, errors))
+
+    def test_valid_step_forms_parse_into_stages(self):
+        stages = brain.parse_steps("product-manager? > engineer + platform-engineer? > adversarial-evaluator:code > user:approve")
+        self.assertEqual([[s.text() for s in st.steps] for st in stages], [
+            ["product-manager?"], ["engineer", "platform-engineer?"], ["adversarial-evaluator:code"], ["user:approve"]])
+        self.assertTrue(stages[0].steps[0].optional)
+        self.assertEqual(stages[2].steps[0], brain.Step("adversarial-evaluator", "code", False))
+        self.assertEqual(stages[3].steps[0].actor, "user")
+        self.assertEqual(brain.parse_steps("orchestrator:verify")[0].steps[0].actor, "orchestrator")
+
+    def test_a_specialist_in_no_pipeline_is_reported(self):
+        for path in self.dir.glob("*.md"):
+            path.write_text(path.read_text().replace("tech-writer", "engineer"))
+        errors = self.errors()
+        self.assertEqual([e for e in errors if "never used" in e],
+                         ["persona 'tech-writer' is never used by a pipeline; add it to a pipelines/*.md steps line"])
+        self.assertTrue(any("never used" in e for e in brain.check(brain.load())))
+
+    def test_trackers_file_is_required(self):
+        self.assertTrue(brain.SHARED_TRACKERS.is_file())
+        with mock.patch.object(brain, "SHARED_TRACKERS", ROOT / "personas" / "_shared" / "absent.md"):
+            self.assertIn("missing personas/_shared/absent.md", brain.check(brain.load()))
+
+
+class PipelineRenderTests(PipelineFixture):
+    def setUp(self):
+        super().setUp()
+        self.write("spike", "architect > user:decide", title="Spike", when="Answer a | question.",
+                   text="---\nname: spike\ntitle: Spike\nwhen: Answer a | question.\nsteps: architect > user:decide\n---\n\n"
+                        "Do the spike.\n\n## Example\n\n### A walk-through\n\nEXAMPLE-ONLY-TEXT\n\n```\n# not a heading\n```\n")
+        self.pipelines = brain.load_pipelines()
+
+    def test_orchestrator_gets_the_table_and_bodies_but_not_examples(self):
+        text = brain.render_agent(personas_by_name()["orchestrator"], "PROTOCOL", pipelines=self.pipelines)
+        self.assertIn("## Pipelines", text)
+        self.assertIn("| Pipeline | When | Steps |", text)
+        self.assertIn("| `spike` | Answer a \\| question. | architect → user:decide |", text)
+        self.assertIn("### Spike (`spike`)\n\nDo the spike.", text)
+        self.assertIn("| `feature` |", text)
+        self.assertIn("product-manager? → ux-designer? → architect → adversarial-evaluator:design → "
+                      "engineer + platform-engineer? → tester → code-reviewer → adversarial-evaluator:code → "
+                      "user:approve → release-engineer?", text)
+        self.assertNotIn("EXAMPLE-ONLY-TEXT", text)
+        self.assertNotIn("walk-through", text)
+        self.assertNotIn("Placeholder example", text)
+        self.assertTrue(text.index("## The team") < text.index("## Pipelines"))
+
+    def test_specialists_do_not_get_pipelines(self):
+        text = brain.render_agent(personas_by_name()["engineer"], "PROTOCOL", pipelines=self.pipelines)
+        self.assertNotIn("## Pipelines", text)
+
+    def test_example_is_split_out_of_the_body(self):
+        spike = next(p for p in self.pipelines if p.name == "spike")
+        self.assertEqual(spike.body, "Do the spike.\n")
+        self.assertIn("EXAMPLE-ONLY-TEXT", spike.example)
+        self.assertEqual(next(p for p in self.pipelines if p.name == "bug").example, "Placeholder example for `bug`.")
+
+    def test_docs_include_examples_with_headings_demoted(self):
+        docs = brain.render_docs(self.pipelines)
+        self.assertTrue(docs.startswith("<!-- Generated by `make docs`"))
+        self.assertIn("edit pipelines/*.md and run `make docs`", docs)
+        self.assertIn("| `spike` |", docs)
+        self.assertIn("## Spike (`spike`)\n\nDo the spike.\n\n### Example\n\n#### A walk-through\n\nEXAMPLE-ONLY-TEXT", docs)
+        self.assertIn("```\n# not a heading\n```", docs)  # code blocks are left alone
+
+    def test_staleness_check_catches_drift(self):
+        docs = self.tmp / "pipelines.md"
+        with mock.patch.object(brain, "DOCS_PIPELINES", docs):
+            stale = ["docs/pipelines.md is out of date; run `make docs`"]
+            self.assertEqual(brain.check_docs(self.pipelines), stale)  # missing file
+            docs.write_text(brain.render_docs(self.pipelines))
+            self.assertEqual(brain.check_docs(self.pipelines), [])
+            docs.write_text(docs.read_text() + "hand edit\n")
+            self.assertEqual(brain.check_docs(self.pipelines), stale)
+            docs.write_text(brain.render_docs(self.pipelines))
+            self.write("spike", "architect", text="---\nname: spike\ntitle: Spike\nwhen: W.\nsteps: architect\n---\nx\n")
+            self.assertEqual(brain.check_docs(brain.load_pipelines()), stale)
+
+    def test_the_committed_docs_are_current(self):
+        with mock.patch.object(brain, "PIPELINES_DIR", ROOT / "pipelines"):
+            self.assertEqual(brain.check_docs(brain.load_pipelines()), [])
+
+    def test_docs_command_writes_the_file_and_check_command_flags_drift(self):
+        docs = self.tmp / "out.md"
+        with mock.patch.object(brain, "DOCS_PIPELINES", docs), mock.patch.object(brain, "PIPELINES_DIR", ROOT / "pipelines"):
+            self.assertEqual(brain.cmd_check(None), 1)
+            self.assertEqual(brain.cmd_docs(None), 0)
+            self.assertEqual(docs.read_text(), brain.render_docs(brain.load_pipelines()))
+            self.assertEqual(brain.cmd_check(None), 0)
+
+
+class TrackerRenderTests(unittest.TestCase):
+    def render(self, name: str) -> str:
+        return brain.render_agent(personas_by_name()[name], "PROTOCOL", "TRACKERS-TEXT\n", brain.load_pipelines())
+
+    def test_trackers_go_to_the_orchestrator_and_tracker_writers_only(self):
+        for name in ("orchestrator", "product-manager", "release-engineer"):
+            self.assertIn("TRACKERS-TEXT", self.render(name), name)
+        for name in set(brain.SPECIALISTS) - brain.TRACKER_WRITERS:
+            self.assertNotIn("TRACKERS-TEXT", self.render(name), name)
+
+    def test_trackers_follow_the_protocol_for_specialists(self):
+        text = self.render("product-manager")
+        self.assertLess(text.index("PROTOCOL"), text.index("TRACKERS-TEXT"))
+
+    def test_render_writes_trackers_into_the_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            build = Path(tmp) / "build"
+            with (mock.patch.object(brain, "BUILD", build), mock.patch.object(brain, "BUILD_AGENTS", build / "a"),
+                  mock.patch.object(brain, "BUILD_TEMPLATES", build / "t"), mock.patch.object(brain, "BUILD_BIN", build / "b")):
+                brain.render(brain.load())
+            marker = brain.SHARED_TRACKERS.read_text().strip()
+            self.assertIn(marker, (build / "a" / "orchestrator.md").read_text())
+            self.assertIn(marker, (build / "a" / "release-engineer.md").read_text())
+            self.assertNotIn(marker, (build / "a" / "engineer.md").read_text())
+            self.assertIn("## Pipelines", (build / "a" / "orchestrator.md").read_text())
+
+
+class TrackerCliTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.config = self.home / ".cc-brain" / "config.json"
+
+    def run_tracker(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(ROOT / "scripts" / "tracker.py"), *args],
+                              env={**os.environ, "BRAIN_HOME": str(self.home)}, capture_output=True, text=True)
+
+    def stored(self):
+        return json.loads(self.config.read_text())
+
+    def test_show_with_nothing_set_reads_none_set_and_writes_nothing(self):
+        result = self.run_tracker()
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, "none set"))
+        self.assertFalse(self.config.exists())
+
+    def test_each_kind_is_stored_and_shown(self):
+        cases = [
+            (("--kind", "github"), {"kind": "github"}),
+            (("--kind", "jira", "--project", "ABC"), {"kind": "jira", "project": "ABC"}),
+            (("--kind", "jira", "--project", "AB_1", "--site", "example.atlassian.net"),
+             {"kind": "jira", "project": "AB_1", "site": "example.atlassian.net"}),
+            (("--kind", "markdown"), {"kind": "markdown", "dir": "docs/issues"}),
+            (("--kind", "markdown", "--dir", "notes/todo"), {"kind": "markdown", "dir": "notes/todo"}),
+        ]
+        for args, expected in cases:
+            self.assertEqual(self.run_tracker(*args).returncode, 0, args)
+            self.assertEqual(self.stored(), {"tracker": expected})
+            self.assertEqual(json.loads(self.run_tracker().stdout), expected)
+
+    def test_other_keys_are_kept(self):
+        self.config.parent.mkdir(parents=True)
+        self.config.write_text(json.dumps({"theme": "dark", "tracker": {"kind": "github"}}))
+        self.assertEqual(self.run_tracker("--kind", "markdown").returncode, 0)
+        self.assertEqual(self.stored(), {"theme": "dark", "tracker": {"kind": "markdown", "dir": "docs/issues"}})
+        self.assertEqual(list(self.config.parent.glob(".config.json.*")), [])  # no temp file left behind
+
+    def test_invalid_input_exits_1_and_changes_nothing(self):
+        self.config.parent.mkdir(parents=True)
+        original = json.dumps({"tracker": {"kind": "github"}})
+        self.config.write_text(original)
+        bad = [
+            ("--kind", "trello"),
+            ("--kind", "jira"),
+            ("--kind", "jira", "--project", "abc"),
+            ("--kind", "jira", "--project", "A"),
+            ("--kind", "jira", "--project", "ABC", "--site", "not a host"),
+            ("--kind", "github", "--project", "ABC"),
+            ("--kind", "markdown", "--site", "example.atlassian.net"),
+            ("--kind", "jira", "--project", "ABC", "--dir", "docs"),
+            ("--kind", "markdown", "--dir", "/etc"),
+            ("--kind", "markdown", "--dir", "~/issues"),
+            ("--kind", "markdown", "--dir", "../outside"),
+            ("--kind", "markdown", "--dir", "a/../../b"),
+            ("--kind", "markdown", "--dir", ""),
+            ("--project", "ABC"),
+        ]
+        for args in bad:
+            result = self.run_tracker(*args)
+            self.assertEqual(result.returncode, 1, args)
+            self.assertTrue(result.stderr.startswith("error:"), (args, result.stderr))
+            self.assertNotIn("Traceback", result.stderr)
+            self.assertEqual(self.config.read_text(), original, args)
+
+    def test_a_corrupt_config_is_refused_untouched(self):
+        self.config.parent.mkdir(parents=True)
+        for text in ("{not json", "[1, 2]"):
+            self.config.write_text(text)
+            for args in ((), ("--kind", "github")):
+                result = self.run_tracker(*args)
+                self.assertEqual(result.returncode, 1, (text, args))
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual(self.config.read_text(), text)
+
+    def test_make_target_passes_the_variables_through(self):
+        if not shutil.which("make"):
+            self.skipTest("needs make")
+        env = {**os.environ, "BRAIN_HOME": str(self.home)}
+        out = subprocess.run(["make", "-s", "tracker", "KIND=jira", "PROJECT=ABC", "SITE=example.atlassian.net"],
+                             cwd=ROOT, env=env, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(self.stored(), {"tracker": {"kind": "jira", "project": "ABC", "site": "example.atlassian.net"}})
+        shown = subprocess.run(["make", "-s", "tracker"], cwd=ROOT, env=env, capture_output=True, text=True)
+        self.assertIn('"project": "ABC"', shown.stdout)
 
 
 if __name__ == "__main__":
