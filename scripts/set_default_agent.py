@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Set (or with --unset, remove) the "agent" key in ~/.claude/settings.json.
 
-Keeps every other setting as is and writes a timestamped backup first.
+Also adds the work-packet folder (~/.cc-brain/tasks) to
+permissions.additionalDirectories, so the Orchestrator can use it without the
+`cc-brain` launcher; --unset removes it again. Keeps every other setting as
+is and writes a timestamped backup first.
 Usage: set_default_agent.py <agent-name> | --unset
 """
 
@@ -13,6 +16,9 @@ import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from brain import tasks_dir  # noqa: E402  (one definition of the folder)
 
 
 def main() -> int:
@@ -34,12 +40,24 @@ def main() -> int:
             return 1
         shutil.copy2(settings, backup)
         print(f"backup: {backup}")
+    permissions = data.setdefault("permissions", {})
+    dirs = permissions.setdefault("additionalDirectories", [])
+    tasks = str(tasks_dir())
     if agent == "--unset":
         data.pop("agent", None)
-        print("removed 'agent' from settings")
+        if tasks in dirs:
+            dirs.remove(tasks)
+        print("removed 'agent' and the work-packet folder from settings")
     else:
         data["agent"] = agent
-        print(f"set agent = {agent!r}")
+        if tasks not in dirs:
+            dirs.append(tasks)
+        tasks_dir().mkdir(parents=True, exist_ok=True)
+        print(f"set agent = {agent!r}; added {tasks} to permissions.additionalDirectories")
+    if not dirs:
+        permissions.pop("additionalDirectories")
+    if not permissions:
+        data.pop("permissions")
     settings.parent.mkdir(parents=True, exist_ok=True)
     settings.write_text(json.dumps(data, indent=2) + "\n")
     print(f"wrote {settings}")

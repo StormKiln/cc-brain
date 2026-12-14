@@ -48,10 +48,12 @@ cd ~/code/cc-brain && make install
 ```
 
 ```bash
-claude --agent orchestrator
+cc-brain
 ```
 
-To start every session as the Orchestrator, and for the herdr setup, see
+`cc-brain` is a small launcher `make install` puts in `~/.local/bin`: it
+starts `claude --agent orchestrator` in auto mode with the work-packet folder
+`~/.cc-brain/tasks` attached. To start every session as the Orchestrator, and for the herdr setup, see
 [docs/setup.md](docs/setup.md).
 
 Or let Claude do it: after cloning, run `claude` in the clone and say "set me

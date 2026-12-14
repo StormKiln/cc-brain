@@ -59,10 +59,10 @@ gate, and it stops and brings you the details.
 
 ## The work packet
 
-Every run gets `docs/work/<slug>/` in its worktree:
+Every run gets a folder outside the repo, `~/.cc-brain/tasks/<repo>/<slug>/`:
 
 ```text
-docs/work/<slug>/
+~/.cc-brain/tasks/<repo>/<slug>/
 ├── README.md            request, issue, track, plan, decisions, run log
 ├── issues.md            Product Manager (Scoping)
 ├── design.md            Architect
@@ -73,19 +73,29 @@ docs/work/<slug>/
 ├── sdet-<issue>.md      SDET, one per issue
 ├── docs-report.md       Tech Writer
 ├── acceptance.md        Product Manager, at close
+├── gates/               Adversarial Evaluator verdicts, filed by the Orchestrator
 └── marketing/           Marketeer drafts + marketing-report.md
 ```
 
 Personas hand work to each other through these files, not through chat, so
 each step is reviewable and a persona can be restarted without losing context.
-Before the pull request, the Orchestrator decides with you what stays in the
-repo (usually the design) and what doesn't (marketing drafts).
+Keeping it outside the repo means nothing in it is committed by accident and
+it outlives the worktree. Before the pull request, the Orchestrator decides
+with you what belongs in the repo (usually the design) and copies only that
+in. The `cc-brain` launcher (and `make set-default-agent`) add the folder to
+the session's allowed directories, so writing there doesn't prompt.
 
 ## Permissions: three layers
 
 1. **Your Claude Code settings and permission mode.** The outer bound for
    every persona. Nothing below can widen it, and no persona answers a
-   permission prompt for you.
+   permission prompt for you. `cc-brain` starts the Orchestrator in **auto
+   mode**: instead of prompting, Claude Code's classifier reviews each action
+   against your rules and blocks risky ones. Subagents inherit the
+   Orchestrator's mode, and herdr-launched personas start in auto mode too.
+   Where auto mode isn't available (your plan, an admin setting, or the
+   model), Claude Code falls back to prompting. The Orchestrator can narrow a
+   persona to plan mode; nothing runs in `bypassPermissions`.
 2. **The persona's tools**, enforced by Claude Code:
    - only the Orchestrator has the `Agent` tool, and it can spawn only the
      ten specialists;

@@ -15,8 +15,10 @@ question. Do not guess.
 - **Repo / worktree**: the absolute path you work in, or "your current
   directory" when you were started in an isolated worktree. Never work
   anywhere else.
-- **Work packet**: a folder (usually `docs/work/<slug>/` in that worktree)
-  where the team's design, findings and reports live.
+- **Work packet**: an absolute path (usually `~/.cc-brain/tasks/<repo>/<slug>/`,
+  outside the repo) where the team's design, findings and reports live.
+  Write your reports there, never into the worktree, unless the brief says
+  otherwise.
 - **In scope / out of scope**: the files, areas or questions you own.
 - **Permissions**: what you may change (for example "edit `src/` and `tests/`",
   or "read-only"). The brief narrows your default tools; it never widens them.
@@ -84,7 +86,7 @@ the first message names a parent to reach), finish by sending your parent a
 one-line status and the path of your report file:
 
 ```sh
-hc send <parent> "STATUS: done — report at docs/work/<slug>/<file>.md"
+hc send <parent> "STATUS: done — report at <packet>/<file>.md"
 ```
 
 If you have no write tools, send the whole report block instead of a path.

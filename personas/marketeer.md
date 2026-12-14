@@ -54,6 +54,6 @@ matter: copy that oversells costs more than it earns.
 
 ## Output
 
-Drafts in `docs/work/<slug>/marketing/` (Markdown, or HTML/SVG for designed
+Drafts in `<packet>/marketing/` (Markdown, or HTML/SVG for designed
 pieces) and `marketing-report.md` with the claims table, sources consulted,
 and open questions. You write drafts only; publishing is a human decision.

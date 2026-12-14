@@ -116,9 +116,11 @@ class RenderTests(unittest.TestCase):
         self.assertIn("## Working protocol", brain.render_agent(ps["sdet"], protocol))
         self.assertNotIn("## Working protocol", brain.render_agent(ps["orchestrator"], protocol))
 
-    def test_template_launches_agent_with_effort(self):
-        text = brain.render_template(personas_by_name()["architect"])
-        self.assertIn("command: claude --agent architect --effort high\n", text)
+    def test_template_launches_agent_with_effort_auto_mode_and_tasks_dir(self):
+        with mock.patch.dict(os.environ, {"BRAIN_HOME": "/h"}):
+            text = brain.render_template(personas_by_name()["architect"])
+        self.assertIn("command: claude --agent architect --effort high "
+                      "--permission-mode auto --add-dir /h/.cc-brain/tasks\n", text)
         self.assertNotIn("<!--", text)  # herdr would send it as part of the task
 
     def test_rendered_frontmatter_round_trips(self):
@@ -129,6 +131,27 @@ class RenderTests(unittest.TestCase):
                     path = Path(tmp) / f"{p.name}.md"
                     path.write_text(text)
                     self.assertEqual(brain.parse(path).meta["name"], p.name)
+
+
+class LauncherTests(unittest.TestCase):
+    def test_launcher_creates_tasks_dir_and_execs_the_orchestrator_in_auto_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            home = tmp / "my home"  # a space, to prove the quoting
+            with mock.patch.dict(os.environ, {"BRAIN_HOME": str(home)}):
+                launcher = tmp / "cc-brain"
+                launcher.write_text(brain.render_launcher())
+            fake = tmp / "fakebin"
+            fake.mkdir()
+            (fake / "claude").write_text('#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done\n')
+            (fake / "claude").chmod(0o755)
+            out = subprocess.run(["sh", str(launcher), "fix #12", "--resume"], capture_output=True, text=True,
+                                 env={**os.environ, "PATH": f"{fake}{os.pathsep}{os.environ['PATH']}"})
+            self.assertEqual(out.returncode, 0, out.stderr)
+            tasks = home / ".cc-brain" / "tasks"
+            self.assertTrue(tasks.is_dir())
+            self.assertEqual(out.stdout.splitlines(), ["--agent", "orchestrator", "--permission-mode", "auto",
+                                                       "--add-dir", str(tasks), "fix #12", "--resume"])
 
 
 class InstallTests(unittest.TestCase):
@@ -143,7 +166,7 @@ class InstallTests(unittest.TestCase):
         (checkout / "scripts" / "brain.py").write_text(brain.HOOK_MARKER)
         build = checkout / "build"
         for name, value in (("BUILD", build), ("BUILD_AGENTS", build / "claude-agents"),
-                            ("BUILD_TEMPLATES", build / "herdr-templates")):
+                            ("BUILD_TEMPLATES", build / "herdr-templates"), ("BUILD_BIN", build / "bin")):
             patcher = mock.patch.object(brain, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -154,15 +177,31 @@ class InstallTests(unittest.TestCase):
         self.agents = brain.claude_agents_dir()
 
     def install(self) -> list[str]:
-        return brain.link_all(brain.BUILD_AGENTS, self.agents) + brain.link_all(
-            brain.BUILD_TEMPLATES, brain.herdr_templates_dir())
+        return (brain.link_all(brain.BUILD_AGENTS, self.agents)
+                + brain.link_all(brain.BUILD_TEMPLATES, brain.herdr_templates_dir())
+                + brain.link_all(brain.BUILD_BIN, brain.bin_dir(), brain.LAUNCHER))
+
+    def uninstall(self) -> int:
+        return (brain.unlink_all(self.agents) + brain.unlink_all(brain.herdr_templates_dir())
+                + brain.unlink_all(brain.bin_dir(), brain.LAUNCHER))
 
     def test_install_links_everything_and_uninstall_removes_it(self):
         self.assertEqual(self.install(), [])
         self.assertEqual(len(list(self.agents.glob("*.md"))), 11)
         self.assertEqual(len(list(brain.herdr_templates_dir().glob("*.md"))), 11)
-        removed = brain.unlink_all(self.agents) + brain.unlink_all(brain.herdr_templates_dir())
-        self.assertEqual(removed, 22)
+        self.assertTrue(os.access(brain.bin_dir() / brain.LAUNCHER, os.X_OK))
+        self.assertEqual(self.uninstall(), 23)
+
+    def test_the_users_own_files_in_their_bin_folder_are_left_alone(self):
+        bin_dir = brain.bin_dir()
+        bin_dir.mkdir(parents=True)
+        theirs = bin_dir / brain.LAUNCHER
+        theirs.write_text("#!/bin/sh\necho mine\n")
+        (bin_dir / "other-tool").write_text("x")
+        self.assertEqual(self.install(), [str(theirs)])
+        self.uninstall()
+        self.assertEqual(theirs.read_text(), "#!/bin/sh\necho mine\n")
+        self.assertTrue((bin_dir / "other-tool").exists())
 
     def test_foreign_files_and_links_are_never_replaced_or_removed(self):
         self.agents.mkdir(parents=True)
@@ -287,11 +326,30 @@ class SetDefaultAgentTests(unittest.TestCase):
             settings = home / ".claude" / "settings.json"
             settings.write_text(json.dumps({"model": "opus"}))
 
+            tasks = str(home / ".cc-brain" / "tasks")
             self.assertEqual(self.run_script(home, "orchestrator").returncode, 0)
-            self.assertEqual(json.loads(settings.read_text()), {"model": "opus", "agent": "orchestrator"})
+            self.assertEqual(json.loads(settings.read_text()), {
+                "model": "opus", "agent": "orchestrator",
+                "permissions": {"additionalDirectories": [tasks]}})
+            self.assertTrue(Path(tasks).is_dir())
             self.assertEqual(self.run_script(home, "--unset").returncode, 0)
             self.assertEqual(json.loads(settings.read_text()), {"model": "opus"})
             self.assertEqual(len(list(settings.parent.glob("settings.json.bak-*"))), 2)
+
+    def test_unset_keeps_the_users_own_permissions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / ".claude" / "agents").mkdir(parents=True)
+            (home / ".claude" / "agents" / "orchestrator.md").write_text("x")
+            settings = home / ".claude" / "settings.json"
+            mine = {"permissions": {"allow": ["Bash(make:*)"], "additionalDirectories": ["/srv/data"]}}
+            settings.write_text(json.dumps(mine))
+            self.run_script(home, "orchestrator")
+            self.run_script(home, "orchestrator")  # twice: no duplicate entry
+            dirs = json.loads(settings.read_text())["permissions"]["additionalDirectories"]
+            self.assertEqual(dirs, ["/srv/data", str(home / ".cc-brain" / "tasks")])
+            self.run_script(home, "--unset")
+            self.assertEqual(json.loads(settings.read_text()), mine)
 
     def test_refuses_an_agent_that_is_not_installed(self):
         with tempfile.TemporaryDirectory() as tmp:
