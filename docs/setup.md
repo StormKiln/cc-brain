@@ -64,6 +64,10 @@ cd ~/code/cc-brain && make install
 |---|---|---|
 | `~/.claude/agents/<name>.md` | 11 Claude Code agents | `claude --agent …` and the Orchestrator's `Agent` tool |
 | `~/.config/herdr-core/templates/<name>.md` | 11 herdr templates | `hc run <name> "task"` |
+| `~/.local/bin/cc-brain` | the launcher | you, to start the Orchestrator |
+
+and creates `~/.cc-brain/tasks/`, where the work packets live. `~/.local/bin`
+must be on your `PATH`; `make install` warns if it isn't.
 
 It also adds two git hooks to your clone (`post-merge` and `post-rewrite`),
 so every later `git pull` re-renders and relinks by itself; see
@@ -85,20 +89,31 @@ make status
 
 ## 4. Start as the Orchestrator
 
-One session:
-
 ```bash
-claude --agent orchestrator
+cc-brain
 ```
 
-Every session (adds `"agent": "orchestrator"` to `~/.claude/settings.json`,
-after backing it up):
+The launcher is a small POSIX `sh` script. It creates `~/.cc-brain/tasks` and
+runs:
+
+```sh
+claude --agent orchestrator --permission-mode auto --add-dir="$HOME/.cc-brain/tasks" "$@"
+```
+
+so the Orchestrator starts in auto mode with access to the work packets.
+Anything after `cc-brain` goes to `claude`, such as a first prompt or
+`--resume`. It runs on macOS, Linux, WSL, and Git Bash on Windows; native
+Windows (cmd, PowerShell) isn't supported yet.
+
+Every session instead (adds `"agent": "orchestrator"` and the tasks folder
+to `~/.claude/settings.json`, after backing it up; the permission mode stays
+whatever your settings say):
 
 ```bash
 make set-default-agent
 ```
 
-Undo with `make unset-default-agent`. With the default set, `claude --agent
+Undo with `make unset-default-agent`, which removes both again. With the default set, `claude --agent
 <other>` still picks a different persona for one session.
 
 Know what the default changes. It applies to **every** `claude` you start:
@@ -106,12 +121,7 @@ personal projects, scripted `claude -p` runs, and the plain Claude Code that
 herdr's + menu opens. In all of them the Orchestrator's prompt replaces the
 default one, and the session can spawn only the ten specialists (no
 general-purpose or Explore subagents). If you want the Orchestrator only some
-of the time, skip the default and use a shell function (herdr's launcher
-doesn't expand aliases) or the herdr button below:
-
-```bash
-echo 'orch() { claude --agent orchestrator "$@"; }' >> ~/.zshrc
-```
+of the time, skip the default and use `cc-brain` or the herdr button below.
 
 What changes when the Orchestrator is the main agent:
 
@@ -128,8 +138,7 @@ What changes when the Orchestrator is the main agent:
 
 1. Open Herdr. Make a **space** for the repo you are working on (or open the
    folder; herdr names the space after the repo).
-2. In a tab, run `claude` (with the default set) or
-   `claude --agent orchestrator`. Add a one-click launcher too (below).
+2. In a tab, run `cc-brain` (or `claude` with the default set). Add a one-click launcher too (below).
 3. Ask for work: "Add X to the app".
 
 Inside herdr, the Orchestrator sees `$HC_TERMINAL_ID` and launches personas
@@ -145,7 +154,7 @@ Each one appears under the Orchestrator's tab in the sidebar. You can:
 
 Personas report back to the Orchestrator with `hc send`; their reports show
 up in its input as `<hc from="t7 architect">…</hc>`. Long reports go into the
-work packet (`docs/work/<slug>/`) in the worktree.
+work packet (`~/.cc-brain/tasks/<repo>/<slug>/`).
 
 Outside herdr, the Orchestrator falls back to Claude Code subagents (the
 `Agent` tool) with the same briefs and the same personas. You just don't get
@@ -162,27 +171,31 @@ Ask the agent in herdr to add it, or create
     "claude-orchestrator": {
       "name": "Orchestrator",
       "icon": "icons/claude.svg",
-      "run": ["claude", "--agent", "orchestrator"]
+      "run": ["cc-brain"]
     }
   }
 }
 ```
 
 herdr applies it live; mistakes are written to `programs.error` beside it.
+If herdr can't find `cc-brain`, use its full path (`~/.local/bin/cc-brain`,
+expanded).
 
 ## 6. First-run checklist
 
-- [ ] `make status` shows all 22 persona entries as `installed`, pointing at
-      your main clone, and both git hooks as `installed` (install refuses to run from a git worktree unless you set
+- [ ] `make status` shows all 22 persona entries and the launcher as
+      `installed`, pointing at your main clone, and both git hooks as `installed` (install refuses to run from a git worktree unless you set
       `BRAIN_ALLOW_WORKTREE=1`).
 - [ ] `hc templates` lists the eleven personas.
-- [ ] `claude --agent orchestrator` shows `@orchestrator` in its header.
+- [ ] `cc-brain` shows `@orchestrator` in its header and starts in auto mode
+      (the mode shows in the footer; `Shift+Tab` cycles it).
 - [ ] Trust each repo folder once in a normal `claude` session before the
       Orchestrator launches personas there. A persona started in an untrusted
       folder stops at Claude Code's trust prompt (herdr marks it `blocked`), and
       only you should answer that.
-- [ ] Personas run in your Claude Code permission mode. Decide that mode
-      deliberately; the Orchestrator never approves a permission prompt for you.
+- [ ] Personas run in auto mode when auto mode is available to you, and
+      prompt otherwise. The Orchestrator never approves a permission prompt
+      for you.
 
 ## Staying up to date
 
@@ -214,7 +227,9 @@ Checked with git 2.43 on Linux, December 2026.
 | `hc run architect …` says the first message was not sent, `blocked (permission)` | The persona is at a prompt, usually folder trust. The Orchestrator shows you its text and waits. Answer it yourself in the pane (peek it in herdr, or `hc attach <name>`), then tell the Orchestrator to resend the brief. |
 | A persona shows no status in herdr | It is not reporting OSC 7501 status. Update Claude Code to 2.1.295 or later (`claude update`). Programs inside tmux inside a herdr pane cannot report status. |
 | Orchestrator says it cannot spawn an agent type | By design it can spawn only the ten specialists. Add a persona to this repo and its name to the `Agent(...)` list. |
-| `make install` reports `skipped (not ours)` | A file with that name already exists in `~/.claude/agents` or the templates folder. Rename or move yours, then install again. |
+| `make install` reports `skipped (not ours)` | A file with that name already exists in `~/.claude/agents`, the templates folder or `~/.local/bin`. Rename or move yours, then install again. |
+| `cc-brain: command not found` | `~/.local/bin` isn't on your `PATH`. Add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile and open a new terminal. |
+| Sessions start in manual mode, not auto | Auto mode isn't available to you (plan, model, or an admin's `disableAutoMode`). Claude Code falls back to prompting; see <https://code.claude.com/docs/en/permission-modes>. |
 | An agent edit doesn't take effect | Run `make update` (or `make install` if you have already pulled), then start a new session. |
 
 ## Sources
@@ -223,3 +238,6 @@ Checked with git 2.43 on Linux, December 2026.
   (`~/.config/herdr-app/AGENTS.md`) and `hc --skill`.
 - Claude Code subagents and `--agent`: <https://code.claude.com/docs/en/sub-agents>.
 - Claude Code CLI: <https://code.claude.com/docs/en/cli-reference>.
+- Permission modes and how subagents inherit them:
+  <https://code.claude.com/docs/en/permission-modes>. Checked against Claude
+  Code 2.1.346, December 2026.

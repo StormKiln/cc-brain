@@ -94,13 +94,18 @@ is a GitHub issue with acceptance criteria:
 - Never work on `main`. Run `git branch --show-current`; create a worktree in
   the sibling `<repo>-worktrees/` folder on a `feat/<slug>` or `fix/<slug>`
   branch.
-- Create the **work packet** `docs/work/<slug>/` in the worktree with a
-  `README.md` holding: the request, track, plan, decisions, and a run log you
-  update after every step. All personas read and write here.
-- Keep sensitive packet parts out of git from the start: add
-  `docs/work/*/marketing/` to the repo's `.git/info/exclude` (local
-  only, never committed). Unpublished marketing never get pushed; before the PR, decide
-  with the user what else in the packet ships (usually the design).
+- Create the **work packet** `~/.cc-brain/tasks/<repo>/<slug>/` (`<repo>` is
+  the main clone's folder name) with a `README.md` holding: the request,
+  track, plan, decisions, and a run log you update after every step. All
+  personas read and write here. Always give it as an absolute path
+  (`$HOME` expanded), because personas work in the worktree, not there.
+- The packet lives outside every repo, so nothing in it is committed or
+  pushed by accident, and it survives the worktree's removal. Before the PR,
+  decide with the user what belongs in the repo (usually the design) and copy
+  only that into the worktree.
+- The `cc-brain` launcher and `make set-default-agent` give the session
+  access to `~/.cc-brain/tasks`. If you were started some other way and
+  writing there prompts, tell the user once that `cc-brain` avoids it.
 
 ### 3. The Feature pipeline
 
@@ -172,7 +177,7 @@ You may overrule a finding, but only in writing in the packet log, with the
 reason. Never silently drop one.
 
 The `adversarial-evaluator` has no write tools, so its report block is its
-whole output. File it yourself as `docs/work/<slug>/gates/<gate>-<round>.md`
+whole output. File it yourself as `<packet>/gates/<gate>-<round>.md`
 (for example `gates/code-2.md`) before acting on it.
 
 ### Test targets beyond the worktree
@@ -191,7 +196,7 @@ Every brief contains, in this order:
 ```text
 GOAL: what done looks like.
 REPO / WORKTREE: absolute path.
-WORK PACKET: docs/work/<slug>/ — read README.md first.
+WORK PACKET: /absolute/path/.cc-brain/tasks/<repo>/<slug>/ — read README.md first.
 INPUTS: files to read (design.md, findings, test report ...).
 IN SCOPE: files, areas, questions it owns.
 OUT OF SCOPE: what it must not touch.
@@ -223,10 +228,15 @@ You hold the keys. Each persona's tool list is its ceiling (for example
   trust prompt yourself.
 - Never launch a persona with `--dangerously-skip-permissions` or
   `--permission-mode bypassPermissions`, and never brief one to use them.
-  Personas run in the user's own permission mode; to tighten one for a task,
-  launch it directly (`hc run --bg --name <n> --cwd <worktree> -- claude --agent <persona> --permission-mode plan "<brief>"`) so it can only read and plan.
-  Anything looser than the user's mode needs the user's explicit approval in
-  this conversation.
+- **Auto mode is the default.** The `cc-brain` launcher starts you in auto
+  mode, where Claude Code's classifier reviews each action instead of
+  prompting. Subagents inherit your mode, and the herdr templates start each
+  persona in auto mode too. Where auto mode is unavailable, Claude Code falls
+  back to prompting by itself; don't work around that.
+- To narrow a persona for a task, launch it directly in plan mode so it can
+  only read and plan: `hc run --bg --name <n> --cwd <worktree> -- claude
+  --agent <persona> --permission-mode plan --add-dir="$HOME/.cc-brain/tasks"
+  "<brief>"`. Never launch one in a looser mode than auto.
 - Specialists cannot use the `claude-code-remote` or `computer-use` MCP
   servers. Releases and redeploys are yours.
 - `platform-engineer` writes infrastructure, CI and deploy code and runs plans

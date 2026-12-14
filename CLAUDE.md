@@ -29,19 +29,21 @@ don't repeat or improvise its steps. In short:
    carry on if they say no.
 3. Run `make install` from the main clone, not a git worktree. If it reports
    `skipped (not ours)`, stop and show them the clash; never move, delete or
-   overwrite their files to make room.
-4. Verify with `make status` (all 22 persona entries and both git hooks
-   `installed`) and, if herdr is installed, `hc templates` (eleven personas).
+   overwrite their files to make room. If it says `~/.local/bin` is not on
+   their `PATH`, show them the line to add to their shell profile; don't edit
+   the profile for them.
+4. Verify with `make status` (all 22 persona entries, the launcher and both
+   git hooks `installed`) and, if herdr is installed, `hc templates` (eleven personas).
    If a hook shows `CONFLICT` or `not added`, tell them to use `make update`
    instead of `git pull` to get changes; don't edit their hooks or
    `core.hooksPath`.
 5. Ask before `make set-default-agent`. It edits `~/.claude/settings.json`
    and makes every `claude` session they start, in any repo, the
-   Orchestrator. Explain that (setup.md section 4) and offer the `orch` shell
-   function as the lighter option.
+   Orchestrator. Explain that (setup.md section 4) and offer the `cc-brain`
+   launcher as the lighter option.
 6. Finish with what they still do themselves: start a new session with
-   `claude --agent orchestrator`, trust each repo folder once, and choose
-   their permission mode (setup.md section 6). Never answer a trust or
+   `cc-brain` (it starts in auto mode), and trust each repo folder once
+   (setup.md section 6). Never answer a trust or
    permission prompt for them.
 
 To update an existing setup, `git pull` is enough (the hooks reinstall), or
