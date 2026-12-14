@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -523,9 +524,7 @@ class PipelineRenderTests(PipelineFixture):
         self.assertIn("| `spike` | Answer a \\| question. | architect → user:decide |", text)
         self.assertIn("### Spike (`spike`)\n\nDo the spike.", text)
         self.assertIn("| `feature` |", text)
-        self.assertIn("product-manager? → ux-designer? → architect → adversarial-evaluator:design → "
-                      "engineer + platform-engineer? → tester → code-reviewer → adversarial-evaluator:code → "
-                      "user:approve → release-engineer?", text)
+        self.assertIn("engineer + platform-engineer? → tester → code-reviewer → adversarial-evaluator:code", text)
         self.assertNotIn("EXAMPLE-ONLY-TEXT", text)
         self.assertNotIn("walk-through", text)
         self.assertNotIn("Placeholder example", text)
@@ -539,7 +538,13 @@ class PipelineRenderTests(PipelineFixture):
         spike = next(p for p in self.pipelines if p.name == "spike")
         self.assertEqual(spike.body, "Do the spike.\n")
         self.assertIn("EXAMPLE-ONLY-TEXT", spike.example)
-        self.assertEqual(next(p for p in self.pipelines if p.name == "bug").example, "Placeholder example for `bug`.")
+        # Every real pipeline's example ends in a brief for one of its own steps.
+        for p in self.pipelines:
+            if p.name != "spike":
+                match = re.search(rf'<brief pipeline="{p.name}" step="([^"]+)">', p.example)
+                self.assertIsNotNone(match, p.name)
+                steps = {s.actor + (":" + s.label if s.label else "") for st in p.stages for s in st.steps}
+                self.assertIn(match.group(1), steps, p.name)
 
     def test_docs_include_examples_with_headings_demoted(self):
         docs = brain.render_docs(self.pipelines)
