@@ -10,7 +10,10 @@ Personas, guidance and tooling for multi-agent work with Claude Code and herdr.
 - `scripts/` is Python 3 standard library only.
 - If you add or rename a persona, update `SPECIALISTS` in `scripts/brain.py`,
   the Orchestrator's `Agent(...)` list and roster, `personas/README.md`, and
-  the tests.
+  the tests, and add the persona to at least one pipeline (`make check` fails
+  for a persona no pipeline uses).
+- `pipelines/*.md` is the source of truth for pipelines. `docs/pipelines.md`
+  is generated from it: run `make docs`, never edit it by hand.
 - Docs describe what was verified; say which versions they were checked
   against.
 
@@ -32,16 +35,19 @@ don't repeat or improvise its steps. In short:
    overwrite their files to make room. If it says `~/.local/bin` is not on
    their `PATH`, show them the line to add to their shell profile; don't edit
    the profile for them.
-4. Verify with `make status` (all 22 persona entries, the launcher and both
-   git hooks `installed`) and, if herdr is installed, `hc templates` (eleven personas).
+4. Verify with `make status` (all 26 persona entries, the launcher and both
+   git hooks `installed`) and, if herdr is installed, `hc templates` (thirteen personas).
    If a hook shows `CONFLICT` or `not added`, tell them to use `make update`
    instead of `git pull` to get changes; don't edit their hooks or
    `core.hooksPath`.
-5. Ask before `make set-default-agent`. It edits `~/.claude/settings.json`
+5. Ask which tracker they use (GitHub issues, Jira or Markdown files) and
+   run `make tracker` with their answer (setup.md section 3). If they don't
+   know, skip it: detection picks GitHub or Markdown per repo.
+6. Ask before `make set-default-agent`. It edits `~/.claude/settings.json`
    and makes every `claude` session they start, in any repo, the
    Orchestrator. Explain that (setup.md section 4) and offer the `cc-brain`
    launcher as the lighter option.
-6. Finish with what they still do themselves: start a new session with
+7. Finish with what they still do themselves: start a new session with
    `cc-brain` (it starts in auto mode), and trust each repo folder once
    (setup.md section 6). Never answer a trust or
    permission prompt for them.

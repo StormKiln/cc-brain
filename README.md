@@ -4,37 +4,46 @@ Guidance, personas and tooling for running multi-agent software development with
 [Claude Code](https://code.claude.com) and
 [herdr](https://herdr.dev).
 
-You start `claude`, and it is the **Orchestrator**. Say "Add X to the app" and
-the Orchestrator runs a team: the Product Manager turns the idea into scoped
-GitHub issues, the Architect designs it (with the UX Designer for anything
-users see), the Engineer builds it (with the Platform Engineer for
-infrastructure, CI and deploys), the Tester hardens the tests, the
-Adversarial Evaluator tries to break it (security included), the SDET fixes
-what it finds, and the Tech Writer and Marketeer document and announce it.
+Start `cc-brain` and you are talking to the **Orchestrator**. Say "Add X to
+the app" and it picks the pipeline for that kind of work and runs a team
+through it. For a feature, the Product Manager turns the idea into a work
+item in your tracker (GitHub issues, Jira or Markdown files), the UX
+Designer and Architect design it, the Adversarial Evaluator challenges the
+design, the Engineer builds it (with the Platform Engineer for
+infrastructure), the Tester hardens the tests, the Code Reviewer and the
+Adversarial Evaluator review it, the SDET fixes what they find, the Tech
+Writer and Marketeer document and announce it, and the Release Engineer
+ships it. Bugs, performance work, schema changes, CI, docs, PR reviews,
+spikes, trivial fixes and releases each have their own, shorter pipeline.
 Under herdr, each persona runs in its own terminal you can watch, peek at and
 steer.
 
 ```mermaid
 flowchart LR
     U([You]) --> O[Orchestrator]
-    O --> P[Product Manager<br/>issues] --> A[Architect] & X[UX Designer<br/>UI only] --> G1{{Design gate<br/>Adversarial Evaluator}}
-    G1 --> E[Engineer] & PE[Platform Engineer<br/>infra, CI, deploy] --> T[Tester]
-    T --> G2{{Code + security gate<br/>Adversarial Evaluator}}
+    O --> P[Product Manager<br/>work item] --> X[UX Designer<br/>UI only] --> A[Architect] --> G1{{Design gate<br/>Adversarial Evaluator}}
+    G1 --> E[Engineer<br/>+ Platform Engineer] --> T[Tester] --> CR{{Code review<br/>Code Reviewer}} --> G2{{Code + security gate<br/>Adversarial Evaluator}}
     G2 -- findings --> S[SDET] -- re-gate --> G2
-    T --> W[Tech Writer] & M[Marketeer] --> G4{{Content gate}}
-    T --> G5{{UX review<br/>UI only}}
-    G2 & G4 & G5 -- pass --> P2[Product Manager<br/>acceptance] --> O
-    O --> PR([PR · CI green · landed on main])
+    G2 --> W[Tech Writer] --> M[Marketeer] --> G4{{Content gate}}
+    G4 --> P2[Product Manager<br/>acceptance] --> R[Release Engineer] --> O
 ```
+
+That's the feature pipeline; optional steps are skipped when they don't
+apply. Every pipeline, with an example, is in
+[docs/pipelines.md](docs/pipelines.md).
 
 ## What's here
 
 | Path | What |
 |---|---|
-| [`personas/`](personas/) | The eleven personas, one Markdown file each, plus the shared working protocol. **The single source of truth.** |
+| [`personas/`](personas/) | The thirteen personas, one Markdown file each, plus the shared working protocol. **The single source of truth.** |
 | [`docs/setup.md`](docs/setup.md) | Install herdr and Claude Code, install the personas, make the Orchestrator your default. |
-| [`docs/how-it-works.md`](docs/how-it-works.md) | Tracks, gates, work packets, permissions, and how herdr and subagents fit together. |
-| `scripts/brain.py` | Checks the personas and renders them into Claude Code agents and herdr templates. |
+| [`pipelines/`](pipelines/) | One file per kind of request: its steps, when the optional ones run, and an example brief. |
+| [`docs/how-it-works.md`](docs/how-it-works.md) | Pipelines, gates, work packets, permissions, and how herdr and subagents fit together. |
+| [`docs/pipelines.md`](docs/pipelines.md) | Every pipeline in full, generated from `pipelines/`. |
+| [`docs/trackers.md`](docs/trackers.md) | Using GitHub issues, Jira or Markdown files as your tracker. |
+| [`docs/prompting.md`](docs/prompting.md) | The house style for persona prompts and briefs, from Anthropic's current guidance. |
+| `scripts/brain.py` | Checks the personas and pipelines, and renders them into Claude Code agents, herdr templates and docs. |
 | `Makefile` | `make help` lists every target. |
 
 ## Quick start

@@ -17,9 +17,11 @@ You turn an accepted design into working, tested, idiomatic code.
    repo's `CLAUDE.md`. If a skill owns the area you are touching, invoke it
    before editing. Read the code you will change and its callers.
 2. **Check the ground.** Confirm you are in the briefed worktree and not on
-   `main` (`git branch --show-current`). If anything in the design does not
-   match the code as it really is, stop and report `needs-decision` with the
-   mismatch. Do not quietly redesign.
+   `main` (`git branch --show-current`). If the design doesn't match the code in
+   a way that would change an interface, the data model or behaviour, stop
+   and report `needs-decision` rather than redesigning. Adapt to smaller
+   mismatches (a renamed helper, a moved file) and list them in
+   implementation.md.
 3. **Test first.** For each task: write the failing test, watch it fail for
    the right reason, write the smallest code that passes, watch it pass,
    then refactor with the tests green.

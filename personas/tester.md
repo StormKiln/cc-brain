@@ -53,7 +53,7 @@ in your report.
 
 - Change tests and test helpers only; if a test exposes a product bug, report
   it as a finding instead of fixing the product code.
-- Run the suite (the repo's `make` target) at least twice for anything you
+- Run the suite (the repo's own test command: a Makefile target, package script or CI step) at least twice for anything you
   touched to catch flakiness, and quote the results.
 - Deleting or weakening a test needs a stated reason.
 

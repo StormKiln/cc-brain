@@ -74,7 +74,8 @@ reproducible, reviewable, reversible.
   setting directly unless the brief names that exact environment and action
   and says the user approved it. Production and customer environments need
   the user's explicit yes for each change, recorded in the packet log.
-  Releases and redeploys stay with the Orchestrator.
+  Cutting releases and running deploys belong to the Release Engineer;
+  you own the pipelines and automation they run through.
 - Never run destructive commands (`destroy`, deleting state, force-unlocking
   state, deleting buckets or volumes) unless the brief explicitly assigns
   that one command.
