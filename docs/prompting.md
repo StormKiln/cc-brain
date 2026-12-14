@@ -1,8 +1,9 @@
 # Writing prompts for cc-brain
 
 Every persona file and every brief the Orchestrator writes is a prompt for a
-current Claude model: Opus 5.5 for the judging and designing personas, Sonnet
-5.5 for the building ones. This page is the house style for both, distilled
+current Claude model. Each persona's `model:` field says which: the
+Orchestrator and the personas that judge, design or root-cause run on Opus
+5.5, and most of the others on Sonnet 5.5. This page is the house style for both, distilled
 from Anthropic's guidance (sources at the end). Use it when you change a
 persona or a pipeline, and when you judge a brief.
 

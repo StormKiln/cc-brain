@@ -23,7 +23,7 @@ a Markdown body (its system prompt). `scripts/brain.py` turns each one into:
 | Code Reviewer | [code-reviewer.md](code-reviewer.md) | opus | **no** (no Write/Edit tools) | Reviews fit with the codebase, readability, simplicity and diff hygiene; reviews other people's PRs: APPROVE / APPROVE WITH NITS / REQUEST CHANGES. |
 | Tech Writer | [tech-writer.md](tech-writer.md) | sonnet | docs only (by rule) | Documents public interfaces (APIs, MCP servers) and UIs; accurate, clear, beautiful. |
 | Marketeer | [marketeer.md](marketeer.md) | sonnet | packet drafts only (by rule) | Release notes, one-sheets, slicks, statements; accurate and engaging. |
-| Adversarial Evaluator | [adversarial-evaluator.md](adversarial-evaluator.md) | opus | **no** (no Write/Edit tools) | Gates every work product: PASS / PASS WITH NITS / FAIL. |
+| Adversarial Evaluator | [adversarial-evaluator.md](adversarial-evaluator.md) | opus | **no** (no Write/Edit tools) | Gates designs, code, content, scope and security, as the pipelines name: PASS / PASS WITH NITS / FAIL. |
 | Release Engineer | [release-engineer.md](release-engineer.md) | sonnet | version and changelog files, briefed paths; ships only when briefed | Version, changelog, release notes, tag or release PR, deploy through the repo's own process; confirms the deployed version. |
 | SDET | [sdet.md](sdet.md) | opus | yes, briefed paths | Root-causes issues; compares 2+ remedies; fixes holistically. |
 

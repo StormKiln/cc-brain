@@ -11,7 +11,8 @@ steps: tech-writer > adversarial-evaluator:content
 - **adversarial-evaluator:content** spot-checks the examples against the code
   and checks the docs cover the public surface they claim to.
 
-**Done when** every published example was run, the content gate passes, and
+**Done when** every published example was run (or is marked untested, with
+the reason), the content gate passes, and
 the change is on the main branch.
 
 ## Example
@@ -27,7 +28,7 @@ guide."
 <workspace repo="/Users/me/code/billing" worktree="/Users/me/code/billing-worktrees/docs-0044-export-guide" packet="/Users/me/.cc-brain/tasks/billing/docs-0044-export-guide"/>
 <inputs>openapi/exports.yaml, api/exports/, and the five most recent export support tickets summarised in the packet's README.</inputs>
 <scope>In: docs/guides/exports.md and a link from the docs index. Out: the API itself and the generated reference.</scope>
-<permissions>Edit docs/**; run the API locally with `make dev` to verify examples; commit on this branch.</permissions>
+<permissions>Edit docs/**; run the API locally with `make dev` to verify examples; leave changes uncommitted (the Orchestrator commits).</permissions>
 <done_when>Every request and response in the guide was run against the local API and matches; the guide covers authentication, creating an export, polling, pagination, link expiry and errors.</done_when>
 <output>docs-report.md in the packet listing each verified example, then your report block.</output>
 </brief>

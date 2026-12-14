@@ -9,7 +9,9 @@ steps: architect:research > engineer:prototype? > adversarial-evaluator:design >
   (official docs, changelogs, benchmarks) and the codebase, and compares the
   options against criteria agreed with the user at intake.
 - **engineer:prototype?** Run it when a claim can only be settled by trying
-  it. The prototype lives on a throwaway branch and is never merged.
+  it. The prototype lives on a throwaway branch and is never merged. It
+  proves the claim and nothing more, so its brief says test-first and a
+  finished design don't apply.
 - **user:decide** The user makes the call from the recommendation.
 - **product-manager?** Run it when the decision leads to work; it turns the
   decision into work items.

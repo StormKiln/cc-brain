@@ -31,7 +31,7 @@ Request: "Stop using the long-lived AWS keys in the deploy workflow. Use OIDC."
 <workspace repo="/Users/me/code/site" worktree="/Users/me/code/site-worktrees/ci-oidc-deploy" packet="/Users/me/.cc-brain/tasks/site/ci-oidc-deploy"/>
 <inputs>design.md in the packet; .github/workflows/deploy.yml; infra/iam/.</inputs>
 <scope>In: the IAM role and OIDC provider in infra/iam/, and the workflow's auth step. Out: anything else in the workflow, and applying the infrastructure.</scope>
-<permissions>Edit infra/iam/** and .github/workflows/deploy.yml; run `make plan` locally; commit on this branch; no apply.</permissions>
+<permissions>Edit infra/iam/** and .github/workflows/deploy.yml; run `make plan` locally; leave changes uncommitted; no apply.</permissions>
 <done_when>`make plan` shows only the new provider and roles; the workflow has no reference to the static keys; platform.md states the apply order and the rollback.</done_when>
 <output>platform.md in the packet, then your report block.</output>
 </brief>

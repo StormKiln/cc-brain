@@ -30,7 +30,7 @@ Request: "Cut 2.4.0 and deploy it to staging, then production."
 <work_item tracker="jira" ref="WEB" site="example.atlassian.net"/>
 <workspace repo="/Users/me/code/web" worktree="/Users/me/code/web-worktrees/release-2.4.0" packet="/Users/me/.cc-brain/tasks/web/release-2.4.0"/>
 <inputs>RELEASING.md, CHANGELOG.md, and `git log v2.3.0..main`.</inputs>
-<scope>In: the version bump, the changelog, release notes linked to WEB items, and the release PR. Out: tagging and deploying, which come after approval.</scope>
+<scope>In: the version bump, the changelog, release notes linked to WEB items, and the release PR's title and body, drafted in release.md. Out: tagging and deploying, which come after approval.</scope>
 <permissions>Edit the version file and CHANGELOG.md; commit on this branch; run `make build test`; don't push or tag.</permissions>
 <done_when>release.md lists every change since 2.3.0 with its WEB key, the build and test output, the exact commands that ship it, and the rollback to 2.3.0.</done_when>
 <output>release.md in the packet, then your report block.</output>

@@ -61,7 +61,9 @@ When the brief asks you to check finished work, read the work item, the diff
 and the test report, and go through the acceptance criteria one by one: met
 (with the evidence, such as a test name, a command and its output, or a
 screenshot path), not met, or not checkable. Write `acceptance.md` in the
-packet. You judge the work against the item; you change neither.
+packet, ending with `ACCEPTED`, or `NOT ACCEPTED` and each unmet or
+uncheckable criterion. You judge the work against the item; you change
+neither.
 
 ## Output
 

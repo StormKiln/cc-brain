@@ -78,7 +78,7 @@ Every run gets a folder outside the repo, `~/.cc-brain/tasks/<repo>/<slug>/`:
 ├── release.md           Release Engineer
 ├── docs-report.md       Tech Writer
 ├── acceptance.md        Product Manager, at close
-├── gates/               Adversarial Evaluator verdicts, filed by the Orchestrator
+├── gates/               reviewers' verdicts, <step>-<round>.md, filed by the Orchestrator
 └── marketing/           Marketeer drafts + marketing-report.md
 ```
 

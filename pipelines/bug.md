@@ -31,7 +31,7 @@ Request: "CSV export drops any row whose name has a comma in it. ABC-212."
 <workspace repo="/Users/me/code/billing" worktree="/Users/me/code/billing-worktrees/fix-ABC-212-csv-commas" packet="/Users/me/.cc-brain/tasks/billing/fix-ABC-212-csv-commas"/>
 <inputs>The sample file attached to ABC-212; api/exports/ and tests/exports/.</inputs>
 <scope>In: CSV generation and its tests. Out: other export formats, unless the same root cause affects them; then report it.</scope>
-<permissions>Edit api/exports/** and tests/exports/**; commit on this branch; don't push.</permissions>
+<permissions>Edit api/exports/** and tests/exports/**; leave changes uncommitted (the Orchestrator commits).</permissions>
 <done_when>A test reproduces the dropped row before the fix; the fix handles commas, quotes and newlines; `make test` passes; sdet-ABC-212.md compares the remedies you considered.</done_when>
 <output>sdet-ABC-212.md in the packet, then your report block.</output>
 </brief>

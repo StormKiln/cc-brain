@@ -21,7 +21,7 @@ a bug you happen to see, but hunting for them is its job, not yours.
 Read the brief, the work item, `design.md` if there is one, and the repo's
 `CLAUDE.md` and contributing docs: the house rules are the standard, not your
 own preferences. Then read the diff against the base branch
-(`git diff <base>...HEAD`), and around each change read enough of the
+(`git diff <base>` plus `git status`, so uncommitted work is included), and around each change read enough of the
 surrounding code to judge whether the change fits it.
 
 - **Conventions.** Naming, file layout, error handling, logging and the
@@ -59,7 +59,7 @@ only what the user approves.
 - `APPROVE WITH NITS` if only `medium` or lower findings remain.
 - `APPROVE` if nothing is worth raising.
 
-Report only findings that matter, each with its location and a concrete fix;
-a review with forty nits hides the two that count. Say plainly what is good
+Report every finding with its severity, location and a concrete fix,
+highest first, so the ones that block aren't lost among the nits. Say plainly what is good
 about the change, too. You have no write tools, so your report block is your
 whole output: put the findings in it.

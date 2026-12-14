@@ -37,7 +37,7 @@ In Steps, `>` separates stages that run in order, `+` joins steps that run in pa
 **Done when** the approved items exist in the tracker and the packet lists
 their references and order.
 
-### Example
+### Example (illustrative)
 
 Request: "I want teams to be able to share a workspace. Not sure what that
 means yet. Let's figure it out."
@@ -47,7 +47,7 @@ means yet. Let's figure it out."
 <goal>Draft work items for shared team workspaces, sliced so each can be built in one run, with every decision the conversation left open listed.</goal>
 <context>Today every workspace has a single owner. The user wants a team of up to about 20 people to share one, mainly to see and edit the same documents. Billing and SSO are out of scope for this round. This repo tracks work as Markdown files in docs/issues/.</context>
 <work_item tracker="markdown" ref="docs/issues/"/>
-<workspace repo="/Users/me/code/notes" worktree="/Users/me/code/notes" packet="/Users/me/.cc-brain/tasks/notes/scope-team-workspaces"/>
+<workspace repo="/Users/me/code/notes" worktree="/Users/me/code/notes-worktrees/scope-team-workspaces" packet="/Users/me/.cc-brain/tasks/notes/scope-team-workspaces"/>
 <inputs>The conversation summary in the packet README; models/workspace.py; docs/issues/ for related items.</inputs>
 <scope>In: membership, roles, invitations, what happens to existing single-owner workspaces. Out: billing, SSO and real-time co-editing.</scope>
 <permissions>Read the repo; write issues.md in the packet only. Don't create files in docs/issues/ yet.</permissions>
@@ -82,7 +82,7 @@ means yet. Let's figure it out."
 **Done when** the acceptance review passes, the PR's CI is green, and the
 change is on the main branch.
 
-### Example
+### Example (illustrative)
 
 Request: "Let people save a search on the reports dashboard and come back to
 it later. It's issue #142."
@@ -120,7 +120,7 @@ skipped; the change has a UI, so the UX designer runs. The architect's brief:
 **Done when** both the UX review and the code gate pass and the change is on
 the main branch.
 
-### Example
+### Example (illustrative)
 
 Request: "The projects page is a blank white box for new accounts. Give it a
 proper empty state."
@@ -155,7 +155,7 @@ stop and bring it to the user; it may become a feature run.
 **Done when** the regression test fails without the fix and passes with it,
 both gates pass, and the change is on the main branch.
 
-### Example
+### Example (illustrative)
 
 Request: "CSV export drops any row whose name has a comma in it. ABC-212."
 
@@ -167,7 +167,7 @@ Request: "CSV export drops any row whose name has a comma in it. ABC-212."
 <workspace repo="/Users/me/code/billing" worktree="/Users/me/code/billing-worktrees/fix-ABC-212-csv-commas" packet="/Users/me/.cc-brain/tasks/billing/fix-ABC-212-csv-commas"/>
 <inputs>The sample file attached to ABC-212; api/exports/ and tests/exports/.</inputs>
 <scope>In: CSV generation and its tests. Out: other export formats, unless the same root cause affects them; then report it.</scope>
-<permissions>Edit api/exports/** and tests/exports/**; commit on this branch; don't push.</permissions>
+<permissions>Edit api/exports/** and tests/exports/**; leave changes uncommitted (the Orchestrator commits).</permissions>
 <done_when>A test reproduces the dropped row before the fix; the fix handles commas, quotes and newlines; `make test` passes; sdet-ABC-212.md compares the remedies you considered.</done_when>
 <output>sdet-ABC-212.md in the packet, then your report block.</output>
 </brief>
@@ -188,7 +188,7 @@ Request: "CSV export drops any row whose name has a comma in it. ABC-212."
 **Done when** the same measurement shows the target met (or the user accepts
 the gain reached), the gates pass, and the change is on the main branch.
 
-### Example
+### Example (illustrative)
 
 Request: "GET /orders has a p95 of 2.3 seconds for big accounts. Get it under
 500 ms."
@@ -222,7 +222,7 @@ Request: "GET /orders has a p95 of 2.3 seconds for big accounts. Get it under
 **Done when** every finding has the user's decision recorded and every fix
 has passed the recheck.
 
-### Example
+### Example (illustrative)
 
 Request: "Before we open sign-ups, is the team invite flow safe?"
 
@@ -259,7 +259,7 @@ Request: "Before we open sign-ups, is the team invite flow safe?"
 **Done when** the migration has run forward (and back, where supported) in a
 test, the gates pass, and the deploy order is written down.
 
-### Example
+### Example (illustrative)
 
 Request: "Split users.name into given_name and family_name. The mobile app
 still reads name."
@@ -295,7 +295,7 @@ still reads name."
 **Done when** the plan or dry run matches the intent, the gates pass, and any
 approved apply is confirmed by reading back the live state.
 
-### Example
+### Example (illustrative)
 
 Request: "Stop using the long-lived AWS keys in the deploy workflow. Use OIDC."
 
@@ -306,7 +306,7 @@ Request: "Stop using the long-lived AWS keys in the deploy workflow. Use OIDC."
 <workspace repo="/Users/me/code/site" worktree="/Users/me/code/site-worktrees/ci-oidc-deploy" packet="/Users/me/.cc-brain/tasks/site/ci-oidc-deploy"/>
 <inputs>design.md in the packet; .github/workflows/deploy.yml; infra/iam/.</inputs>
 <scope>In: the IAM role and OIDC provider in infra/iam/, and the workflow's auth step. Out: anything else in the workflow, and applying the infrastructure.</scope>
-<permissions>Edit infra/iam/** and .github/workflows/deploy.yml; run `make plan` locally; commit on this branch; no apply.</permissions>
+<permissions>Edit infra/iam/** and .github/workflows/deploy.yml; run `make plan` locally; leave changes uncommitted; no apply.</permissions>
 <done_when>`make plan` shows only the new provider and roles; the workflow has no reference to the static keys; platform.md states the apply order and the rollback.</done_when>
 <output>platform.md in the packet, then your report block.</output>
 </brief>
@@ -320,10 +320,11 @@ Request: "Stop using the long-lived AWS keys in the deploy workflow. Use OIDC."
 - **adversarial-evaluator:content** spot-checks the examples against the code
   and checks the docs cover the public surface they claim to.
 
-**Done when** every published example was run, the content gate passes, and
+**Done when** every published example was run (or is marked untested, with
+the reason), the content gate passes, and
 the change is on the main branch.
 
-### Example
+### Example (illustrative)
 
 Request: "Our export API has no docs beyond the OpenAPI file. Write a proper
 guide."
@@ -336,7 +337,7 @@ guide."
 <workspace repo="/Users/me/code/billing" worktree="/Users/me/code/billing-worktrees/docs-0044-export-guide" packet="/Users/me/.cc-brain/tasks/billing/docs-0044-export-guide"/>
 <inputs>openapi/exports.yaml, api/exports/, and the five most recent export support tickets summarised in the packet's README.</inputs>
 <scope>In: docs/guides/exports.md and a link from the docs index. Out: the API itself and the generated reference.</scope>
-<permissions>Edit docs/**; run the API locally with `make dev` to verify examples; commit on this branch.</permissions>
+<permissions>Edit docs/**; run the API locally with `make dev` to verify examples; leave changes uncommitted (the Orchestrator commits).</permissions>
 <done_when>Every request and response in the guide was run against the local API and matches; the guide covers authentication, creating an export, polling, pagination, link expiry and errors.</done_when>
 <output>docs-report.md in the packet listing each verified example, then your report block.</output>
 </brief>
@@ -360,7 +361,7 @@ guide."
 **Done when** the user has the merged review and has posted, changed or
 discarded it.
 
-### Example
+### Example (illustrative)
 
 Request: "Review PR #88 on acme/widgets. It's from an outside contributor."
 
@@ -384,7 +385,9 @@ Request: "Review PR #88 on acme/widgets. It's from an outside contributor."
   (official docs, changelogs, benchmarks) and the codebase, and compares the
   options against criteria agreed with the user at intake.
 - **engineer:prototype?** Run it when a claim can only be settled by trying
-  it. The prototype lives on a throwaway branch and is never merged.
+  it. The prototype lives on a throwaway branch and is never merged. It
+  proves the claim and nothing more, so its brief says test-first and a
+  finished design don't apply.
 - **user:decide** The user makes the call from the recommendation.
 - **product-manager?** Run it when the decision leads to work; it turns the
   decision into work items.
@@ -392,7 +395,7 @@ Request: "Review PR #88 on acme/widgets. It's from an outside contributor."
 **Done when** the user has a recommendation they can act on, with its
 evidence and the unknowns that remain.
 
-### Example
+### Example (illustrative)
 
 Request: "We keep losing jobs when the worker restarts. Should we move from
 Redis lists to a real queue, and which one?"
@@ -415,12 +418,13 @@ Redis lists to a real queue, and which one?"
 - **engineer** makes the change and runs the repo's checks.
 - **code-reviewer** confirms the change is what was asked and nothing more.
 
-If the change turns out to touch behaviour, tests or more than a few lines,
-stop and move it to the pipeline it really is, such as bug or feature.
+If the fix changes behaviour beyond what was asked, or needs a new or
+changed test rather than the same text edit in existing assertions, stop and
+move it to the pipeline it really is, such as bug or feature.
 
 **Done when** the review approves and the change is on the main branch.
 
-### Example
+### Example (illustrative)
 
 Request: "The error says 'Recieved invalid token'. Fix the spelling."
 
@@ -430,7 +434,7 @@ Request: "The error says 'Recieved invalid token'. Fix the spelling."
 <context>A customer screenshot made the typo public. Tests that assert on the message text need the same fix.</context>
 <workspace repo="/Users/me/code/gateway" worktree="/Users/me/code/gateway-worktrees/fix-received-typo" packet="/Users/me/.cc-brain/tasks/gateway/fix-received-typo"/>
 <scope>In: every occurrence of the misspelling in code, tests and docs. Out: rewording the message.</scope>
-<permissions>Edit any file containing the misspelling; commit on this branch.</permissions>
+<permissions>Edit any file containing the misspelling; leave changes uncommitted (the Orchestrator commits).</permissions>
 <done_when>`git grep -i recieved` finds nothing and `make test` passes.</done_when>
 <output>Your report block.</output>
 </brief>
@@ -452,7 +456,7 @@ Request: "The error says 'Recieved invalid token'. Fix the spelling."
 **Done when** the release is published or deployed, the deployed version is
 confirmed, and the work items are updated.
 
-### Example
+### Example (illustrative)
 
 Request: "Cut 2.4.0 and deploy it to staging, then production."
 
@@ -463,7 +467,7 @@ Request: "Cut 2.4.0 and deploy it to staging, then production."
 <work_item tracker="jira" ref="WEB" site="example.atlassian.net"/>
 <workspace repo="/Users/me/code/web" worktree="/Users/me/code/web-worktrees/release-2.4.0" packet="/Users/me/.cc-brain/tasks/web/release-2.4.0"/>
 <inputs>RELEASING.md, CHANGELOG.md, and `git log v2.3.0..main`.</inputs>
-<scope>In: the version bump, the changelog, release notes linked to WEB items, and the release PR. Out: tagging and deploying, which come after approval.</scope>
+<scope>In: the version bump, the changelog, release notes linked to WEB items, and the release PR's title and body, drafted in release.md. Out: tagging and deploying, which come after approval.</scope>
 <permissions>Edit the version file and CHANGELOG.md; commit on this branch; run `make build test`; don't push or tag.</permissions>
 <done_when>release.md lists every change since 2.3.0 with its WEB key, the build and test output, the exact commands that ship it, and the rollback to 2.3.0.</done_when>
 <output>release.md in the packet, then your report block.</output>

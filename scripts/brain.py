@@ -439,7 +439,7 @@ def render_docs(pipelines: list[Pipeline]) -> str:
     for pl in pipelines:
         section = f"## {pl.title} (`{pl.name}`)\n\n{pl.body.strip()}"
         if pl.example:
-            section += "\n\n" + demote(f"## Example\n\n{pl.example}")
+            section += "\n\n" + demote(f"## Example (illustrative)\n\n{pl.example}")
         parts.append(section)
     return "\n\n".join(parts) + "\n"
 

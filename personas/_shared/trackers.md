@@ -26,8 +26,10 @@ file path), that item's tracker wins for this run.
 ### Working with each tracker
 
 Reading is always fine. Creating, editing, commenting on or changing the
-status of a GitHub issue or Jira item is visible to other people, so do it
-only when your brief assigns that exact action and says the user approved it.
+status of a GitHub issue or Jira item is visible to other people, so it
+needs the user's approval for the run: the Orchestrator asks the first time a
+run would do it and records the answer; a specialist does it only when its
+brief assigns that exact action and says the user approved it.
 Markdown items live in the repo and change through the run's branch like any
 other file.
 
@@ -40,8 +42,8 @@ request closes its issue with `Closes #<n>` in the body.
 Atlassian's remote MCP server). Otherwise use Atlassian's `acli` command if it
 is installed; its subcommands change between versions, so read
 `acli jira workitem --help` before the first call rather than assuming a
-syntax. If neither is available, write the item in the packet and ask the
-Orchestrator to have the user file it; never guess at a REST call with stored
+syntax. If neither is available, write the item in the packet for the user to
+file; never guess at a REST call with stored
 credentials. Put the key (`ABC-123`) in the branch name and the PR title so
 Jira's development panel links them. Move an item between statuses only when
 the brief says which transition to make.

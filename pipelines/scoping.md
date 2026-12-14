@@ -30,7 +30,7 @@ means yet. Let's figure it out."
 <goal>Draft work items for shared team workspaces, sliced so each can be built in one run, with every decision the conversation left open listed.</goal>
 <context>Today every workspace has a single owner. The user wants a team of up to about 20 people to share one, mainly to see and edit the same documents. Billing and SSO are out of scope for this round. This repo tracks work as Markdown files in docs/issues/.</context>
 <work_item tracker="markdown" ref="docs/issues/"/>
-<workspace repo="/Users/me/code/notes" worktree="/Users/me/code/notes" packet="/Users/me/.cc-brain/tasks/notes/scope-team-workspaces"/>
+<workspace repo="/Users/me/code/notes" worktree="/Users/me/code/notes-worktrees/scope-team-workspaces" packet="/Users/me/.cc-brain/tasks/notes/scope-team-workspaces"/>
 <inputs>The conversation summary in the packet README; models/workspace.py; docs/issues/ for related items.</inputs>
 <scope>In: membership, roles, invitations, what happens to existing single-owner workspaces. Out: billing, SSO and real-time co-editing.</scope>
 <permissions>Read the repo; write issues.md in the packet only. Don't create files in docs/issues/ yet.</permissions>

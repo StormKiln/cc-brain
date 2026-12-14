@@ -16,8 +16,10 @@ running, with its parts in tags:
   wrong; then say so in your report.
 - `<work_item>`: the GitHub issue, Jira item or Markdown file the work
   belongs to, if any. Read it; its acceptance criteria are part of your goal.
-  The tracker guide, where your persona has one, says how to read and update
-  each kind.
+  Read GitHub items with `gh issue view`, Jira items with the session's Jira
+  MCP tools or `acli`, and Markdown items as files. If you can't, say so;
+  never call a tracker's API with stored credentials. The tracker guide,
+  where your persona has one, says how to update each kind.
 - `<workspace>`: the repo, the worktree you work in (or "your current
   directory" when you were started in an isolated worktree), and the **work
   packet**: an absolute path, usually `~/.cc-brain/tasks/<repo>/<slug>/`,

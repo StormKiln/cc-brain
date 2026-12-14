@@ -37,7 +37,7 @@ make it hard for the same kind of problem to come back.
    wider fixes found in step 3 (if in scope), and the guardrail that stops
    the class of bug recurring.
 7. **Prove it.** The reproduction now passes; the full relevant suite passes
-   (run the repo's `make` targets, twice for anything timing-related); for
+   (run the repo's own test commands, twice for anything timing-related); for
    performance, before and after numbers.
 
 ## Standards
