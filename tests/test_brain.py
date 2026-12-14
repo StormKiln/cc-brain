@@ -6,6 +6,9 @@ render into a temporary checkout and a temporary home, never the real ones."""
 
 from __future__ import annotations
 
+import argparse
+import contextlib
+import io
 import importlib.util
 import json
 import os
@@ -819,6 +822,128 @@ class TrackerPromptTests(unittest.TestCase):
         with mock.patch.object(self.tracker, "prompt") as prompt, mock.patch.object(sys.stdin, "isatty", return_value=True):
             brain.ask_for_tracker()
             prompt.assert_not_called()
+
+
+class MakeTargetTests(InstallTests):
+    """list, doctor, drift (check), smoke and the full uninstall, against a fake home and checkout."""
+
+    def run_cmd(self, fn) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = fn(argparse.Namespace())
+        return code, out.getvalue(), err.getvalue()
+
+    def test_list_shows_every_persona_with_model_access_and_runtime(self):
+        code, out, _ = self.run_cmd(brain.cmd_list)
+        self.assertEqual(code, 0)
+        for name in (brain.PRIMARY, *brain.SPECIALISTS):
+            self.assertIn(name, out)
+        self.assertIn("read-only (no Write/Edit tools)", out)
+        self.assertIn(f"main session (`{brain.LAUNCHER}`)", out)
+
+    def test_every_persona_needs_an_access_entry(self):
+        with mock.patch.dict(brain.ACCESS, clear=False):
+            del brain.ACCESS["engineer"]
+            self.assertTrue(any("ACCESS has no entry for ['engineer']" in e for e in brain.check(brain.load())))
+
+    def test_drift_is_empty_after_install_and_names_each_kind_of_difference(self):
+        self.install()
+        self.assertEqual(brain.drift(brain.load()), [])
+        (brain.BUILD_AGENTS / "engineer.md").write_text("stale")
+        (self.agents / "tester.md").unlink()
+        other = self.tmp / "other" / "build" / "claude-agents" / "sdet.md"
+        other.parent.mkdir(parents=True)
+        (self.tmp / "other" / "scripts").mkdir()
+        (self.tmp / "other" / "scripts" / "brain.py").write_text(brain.HOOK_MARKER)
+        other.write_text("x")
+        (self.agents / "sdet.md").unlink()
+        (self.agents / "sdet.md").symlink_to(other)
+        problems = "\n".join(brain.drift(brain.load()))
+        self.assertIn("engineer.md: older than the sources", problems)
+        self.assertIn("tester.md: not installed", problems)
+        self.assertIn("sdet.md: points at another checkout", problems)
+
+    def test_check_reports_drift_without_failing(self):
+        with mock.patch.object(brain, "check_docs", return_value=[]):
+            code, out, _ = self.run_cmd(brain.cmd_check)
+        self.assertEqual(code, 0)
+        self.assertIn("drift from this checkout", out)
+        self.install()
+        with mock.patch.object(brain, "check_docs", return_value=[]):
+            code, out, _ = self.run_cmd(brain.cmd_check)
+        self.assertIn("installed copy matches this checkout", out)
+
+    def test_doctor_fails_on_an_old_claude_and_warns_on_optional_tools(self):
+        def which(tool):
+            return None if tool in ("hc", "gh") else f"/usr/bin/{tool}"
+        with mock.patch.object(brain.shutil, "which", side_effect=which), \
+             mock.patch.object(brain, "version_of", return_value=(2, 0, 1)):
+            results = {name: level for level, name, _ in brain.doctor_checks()}
+            code, out, _ = self.run_cmd(brain.cmd_doctor)
+        self.assertEqual(results["claude"], "FAIL")
+        self.assertEqual(results["herdr (hc)"], "WARN")
+        self.assertEqual(results["gh"], "WARN")
+        self.assertEqual(code, 1)
+        self.assertIn("claude update", out)
+
+    def test_smoke_refuses_a_drifted_install(self):
+        code, _, err = self.run_cmd(brain.cmd_smoke)
+        self.assertEqual(code, 1)
+        self.assertIn("run `make install` first", err)
+
+    def test_smoke_checks_each_persona_answers_with_its_heading(self):
+        self.install()
+        personas = {p.name: p for p in brain.load()}
+
+        def fake_run(command, **_):
+            name = command[command.index("--agent") + 1]
+            reply = "Something else" if name == "tester" else brain.heading(personas[name])
+            return subprocess.CompletedProcess(command, 0, stdout=reply + "\n", stderr="")
+        with mock.patch.object(brain.shutil, "which", return_value="/usr/bin/claude"), \
+             mock.patch.object(brain.subprocess, "run", side_effect=fake_run):
+            code, out, _ = self.run_cmd(brain.cmd_smoke)
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r"FAIL\s+tester")
+        self.assertRegex(out, r"ok\s+engineer")
+        self.assertIn(f"{len(personas) - 1}/{len(personas)} personas loaded", out)
+
+    def test_smoke_spots_an_agent_claude_code_did_not_find(self):
+        p = brain.load()[0]
+        missing = subprocess.CompletedProcess([], 0, stdout=f"--agent '{p.name}' not found. Available agents: x", stderr="")
+        with mock.patch.object(brain.subprocess, "run", return_value=missing):
+            self.assertEqual(brain.smoke_one(p, str(self.tmp))[0], False)
+
+    def test_uninstall_removes_everything_install_wrote_but_keeps_packets(self):
+        self.install()
+        brain.tasks_dir().mkdir(parents=True)
+        config = brain.tasks_dir().parent / "config.json"
+        config.write_text(json.dumps({"tracker": {"kind": "github"}}))
+        settings = brain.home() / ".claude" / "settings.json"
+        settings.write_text(json.dumps({"agent": "orchestrator", "theme": "dark",
+                                        "permissions": {"additionalDirectories": [str(brain.tasks_dir())]}}))
+        with mock.patch.object(brain, "git_hooks_dir", return_value=(None, "test")):
+            self.run_cmd(brain.cmd_uninstall)
+        self.assertFalse(any(self.agents.glob("*.md")))
+        self.assertFalse((brain.bin_dir() / brain.LAUNCHER).exists())
+        self.assertFalse(brain.BUILD.exists())
+        self.assertFalse(config.exists())
+        self.assertFalse(brain.tasks_dir().parent.exists())
+        self.assertEqual(json.loads(settings.read_text()), {"theme": "dark"})
+
+    def test_uninstall_keeps_work_packets_and_other_settings(self):
+        packet = brain.tasks_dir() / "repo" / "slug"
+        packet.mkdir(parents=True)
+        config = brain.tasks_dir().parent / "config.json"
+        config.write_text(json.dumps({"tracker": {"kind": "github"}, "other": 1}))
+        settings = brain.home() / ".claude" / "settings.json"
+        settings.parent.mkdir(parents=True, exist_ok=True)
+        settings.write_text(json.dumps({"agent": "someone-else"}))
+        with mock.patch.object(brain, "git_hooks_dir", return_value=(None, "test")):
+            _, out, _ = self.run_cmd(brain.cmd_uninstall)
+        self.assertTrue(packet.is_dir())
+        self.assertIn("kept", out)
+        self.assertEqual(json.loads(config.read_text()), {"other": 1})
+        self.assertEqual(json.loads(settings.read_text()), {"agent": "someone-else"})
 
 if __name__ == "__main__":
     unittest.main()

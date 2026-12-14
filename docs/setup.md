@@ -54,6 +54,14 @@ Later updates: the app updates itself; `hc update` updates herdr-core.
 git clone https://github.com/StormKiln/cc-brain.git ~/code/cc-brain
 ```
 
+Check the prerequisites first. `make doctor` reports each one as `OK`,
+`WARN` (optional, such as herdr) or `FAIL`, and exits non-zero if anything
+must be fixed:
+
+```bash
+cd ~/code/cc-brain && make doctor
+```
+
 ```bash
 cd ~/code/cc-brain && make install
 ```
@@ -74,8 +82,10 @@ so every later `git pull` re-renders and relinks by itself; see
 [Staying up to date](#staying-up-to-date).
 
 It never replaces a file or hook it did not create; a clash is reported and
-skipped. Check what is installed with `make status`, and remove it with
-`make uninstall`.
+skipped. Check what is installed with `make status`. `make uninstall`
+removes everything the installer wrote (links, launcher, hooks, `build/`, the
+tracker setting, and the default agent if `make set-default-agent` set it)
+and keeps your work packets.
 
 Verify:
 
@@ -86,6 +96,15 @@ hc templates
 ```bash
 make status
 ```
+
+```bash
+make check
+```
+
+`make check` ends with `installed copy matches this checkout`, or lists the
+drift. To prove every persona really loads, run `make smoke`: it starts each
+one with `claude -p` and checks it answers as itself. That's one small
+request per persona on your account.
 
 ### Choose your tracker
 
@@ -197,6 +216,9 @@ expanded).
 
 ## 6. First-run checklist
 
+- [ ] `make doctor` reports no `FAIL`.
+- [ ] `make check` says `installed copy matches this checkout`.
+- [ ] `make smoke` loads every persona.
 - [ ] `make status` shows all 26 persona entries and the launcher as
       `installed`, pointing at your main clone, and both git hooks as `installed` (install refuses to run from a git worktree unless you set
       `BRAIN_ALLOW_WORKTREE=1`).

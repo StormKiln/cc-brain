@@ -114,6 +114,23 @@ def current() -> dict | None:
     return tracker if isinstance(tracker, dict) else None
 
 
+def forget() -> None:
+    """Remove the default tracker (uninstall), and config.json too if nothing else is in it."""
+    path = config_path()
+    try:
+        config = read_config(path)
+    except TrackerError:
+        return
+    if "tracker" not in config:
+        return
+    config.pop("tracker")
+    if config:
+        write_config(path, config)
+    else:
+        path.unlink()
+    print(f"removed the default tracker from {path}")
+
+
 def prompt(ask=input, say=print) -> dict | None:
     """Ask which tracker to use and store it. Enter skips; returns what was stored."""
     say("\nWhere do your work items live? The team files and reads them there.")
