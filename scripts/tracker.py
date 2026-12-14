@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import re
+import stat
 import sys
 import tempfile
 from pathlib import Path, PurePosixPath
@@ -26,7 +27,7 @@ from brain import tasks_dir  # noqa: E402  (one definition of ~/.cc-brain)
 KINDS = ("github", "jira", "markdown")
 DEFAULT_DIR = "docs/issues"
 PROJECT = re.compile(r"[A-Z][A-Z0-9_]+")
-SITE = re.compile(r"[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?")
+SITE_LABEL = re.compile(r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
 
 
 class TrackerError(Exception):
@@ -47,7 +48,9 @@ def read_config(path: Path) -> dict:
     if not path.exists():
         return {}
     try:
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as e:
+        raise TrackerError(f"cannot read {path} ({e}); nothing was changed") from None
     except json.JSONDecodeError as e:
         raise TrackerError(f"{path} is not valid JSON ({e}); fix it by hand, nothing was changed") from None
     if not isinstance(data, dict):
@@ -56,14 +59,25 @@ def read_config(path: Path) -> dict:
 
 
 def write_config(path: Path, data: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".config.json.")
+    """Replace config.json atomically, keeping its permissions and following a symlink to it."""
+    path = path.resolve()
     try:
-        with os.fdopen(fd, "w") as f:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o644
+        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".config.json.")
+    except OSError as e:
+        raise TrackerError(f"cannot write {path} ({e})") from None
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(json.dumps(data, indent=2) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, mode)
         os.replace(tmp, path)
-    except BaseException:
+    except BaseException as e:
         Path(tmp).unlink(missing_ok=True)
+        if isinstance(e, OSError):
+            raise TrackerError(f"cannot write {path} ({e}); nothing was changed") from None
         raise
 
 
@@ -81,7 +95,7 @@ def build_tracker(kind: str, project: str | None, site: str | None, directory: s
             raise TrackerError("--kind jira needs --project (the Jira project key, e.g. ABC)")
         if not PROJECT.fullmatch(project):
             raise TrackerError(f"--project {project!r} must match [A-Z][A-Z0-9_]+, e.g. ABC")
-        if site is not None and not SITE.fullmatch(site):
+        if site is not None and not all(SITE_LABEL.fullmatch(label) for label in site.split(".")):
             raise TrackerError(f"--site {site!r} must be a host name such as example.atlassian.net")
         return {"kind": kind, "project": project, **({"site": site} if site else {})}
     directory = DEFAULT_DIR if directory is None else directory

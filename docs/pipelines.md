@@ -2,21 +2,23 @@
 
 # Pipelines
 
+In Steps, `>` separates stages that run in order, `+` joins steps that run in parallel, `?` marks an optional step, and `actor:label` names a step's purpose. `user` steps wait for the user's decision; `orchestrator` steps are the Orchestrator's own.
+
 | Pipeline | When | Steps |
 |---|---|---|
-| `scoping` | An idea or a conversation that isn't yet a work item with testable acceptance criteria. | product-manager → adversarial-evaluator:scope → user:approve → product-manager:file |
-| `feature` | A new capability or a user-visible change in behaviour, usually from a work item. | product-manager? → ux-designer? → architect → adversarial-evaluator:design → engineer + platform-engineer? → tester → code-reviewer → adversarial-evaluator:code → sdet? → tech-writer? → marketeer? → adversarial-evaluator:content? → product-manager:acceptance → release-engineer? |
-| `ui` | A change that is mostly about what people see or how they interact, with little or no new backend behaviour. | ux-designer → adversarial-evaluator:design → engineer → tester → code-reviewer → adversarial-evaluator:code + ux-designer:review → sdet? → tech-writer? → product-manager:acceptance? → release-engineer? |
-| `bug` | Behaviour that contradicts a spec, a test or reasonable expectation, from a report, a stack trace or a failing or flaky test. | sdet → tester → code-reviewer → adversarial-evaluator:code → release-engineer? |
-| `performance` | Something is measurably too slow or uses too much memory, CPU or money, and the goal is a measured improvement. | sdet:measure → architect? → adversarial-evaluator:design? → sdet:fix → tester:benchmark → code-reviewer → adversarial-evaluator:code → release-engineer? |
-| `security-review` | The question is whether something is secure, as a review on its own rather than part of a change, for example before a launch or after an incident elsewhere. | adversarial-evaluator:security → user:triage → sdet? → adversarial-evaluator:recheck? |
-| `schema` | A change to a database schema, a stored data format, or a public API or wire contract that existing data or clients depend on. | architect → adversarial-evaluator:design → user:approve-migration → engineer → tester → code-reviewer → adversarial-evaluator:code → tech-writer? → release-engineer? |
-| `ci` | A change to CI workflows, build tooling, infrastructure as code, networking or deploy pipelines. | architect? → adversarial-evaluator:design? → platform-engineer → code-reviewer → adversarial-evaluator:code → user:approve-apply? → platform-engineer:apply? |
-| `docs` | A documentation-only change, such as a new guide, a reference that drifted from the code, or an audit of existing docs. | tech-writer → adversarial-evaluator:content |
-| `pr-review` | Reviewing a pull request someone else opened, whether from a teammate, a contributor or a bot. | code-reviewer + adversarial-evaluator:code → user:approve-comments → orchestrator:post? |
-| `spike` | A question to answer or an option to evaluate before committing to build, where the output is a decision, not shipped code. | architect:research → engineer:prototype? → adversarial-evaluator:design → user:decide → product-manager? |
-| `trivial` | A small change with an obvious, local fix and no change in behaviour beyond the fix, such as a typo, copy text, a log message, a one-line config value or a version pin. | engineer → code-reviewer |
-| `release` | Cutting a release, publishing a package or deploying merged work, with its changelog and release notes. | release-engineer:prepare → marketeer? → adversarial-evaluator:content? → user:approve-release → release-engineer:ship |
+| `scoping` | An idea or a conversation that isn't yet a work item with testable acceptance criteria. | product-manager > adversarial-evaluator:scope > user:approve > product-manager:file |
+| `feature` | A new capability or a user-visible change in behaviour, usually from a work item. | product-manager? > ux-designer? > architect > adversarial-evaluator:design > engineer + platform-engineer? > tester > code-reviewer > adversarial-evaluator:code > sdet? > tech-writer? > marketeer? > adversarial-evaluator:content? > product-manager:acceptance > release-engineer? |
+| `ui` | A change that is mostly about what people see or how they interact, with little or no new backend behaviour. | ux-designer > adversarial-evaluator:design > engineer > tester > code-reviewer > adversarial-evaluator:code + ux-designer:review > sdet? > tech-writer? > product-manager:acceptance? > release-engineer? |
+| `bug` | Behaviour that contradicts a spec, a test or reasonable expectation, from a report, a stack trace or a failing or flaky test. | sdet > tester > code-reviewer > adversarial-evaluator:code > release-engineer? |
+| `performance` | Something is measurably too slow or uses too much memory, CPU or money, and the goal is a measured improvement. | sdet:measure > architect? > adversarial-evaluator:design? > sdet:fix > tester:benchmark > code-reviewer > adversarial-evaluator:code > release-engineer? |
+| `security-review` | The question is whether something is secure, as a review on its own rather than part of a change, for example before a launch or after an incident elsewhere. | adversarial-evaluator:security > user:triage > sdet? > adversarial-evaluator:recheck? |
+| `schema` | A change to a database schema, a stored data format, or a public API or wire contract that existing data or clients depend on. | architect > adversarial-evaluator:design > user:approve-migration > engineer > tester > code-reviewer > adversarial-evaluator:code > tech-writer? > release-engineer? |
+| `ci` | A change to CI workflows, build tooling, infrastructure as code, networking or deploy pipelines. | architect? > adversarial-evaluator:design? > platform-engineer > code-reviewer > adversarial-evaluator:code > user:approve-apply? > platform-engineer:apply? |
+| `docs` | A documentation-only change, such as a new guide, a reference that drifted from the code, or an audit of existing docs. | tech-writer > adversarial-evaluator:content |
+| `pr-review` | Reviewing a pull request someone else opened, whether from a teammate, a contributor or a bot. | code-reviewer + adversarial-evaluator:code > user:approve-comments > orchestrator:post? |
+| `spike` | A question to answer or an option to evaluate before committing to build, where the output is a decision, not shipped code. | architect:research > engineer:prototype? > adversarial-evaluator:design > user:decide > product-manager? |
+| `trivial` | A small change with an obvious, local fix and no change in behaviour beyond the fix, such as a typo, copy text, a log message, a one-line config value or a version pin. | engineer > code-reviewer |
+| `release` | Cutting a release, publishing a package or deploying merged work, with its changelog and release notes. | release-engineer:prepare > marketeer? > adversarial-evaluator:content? > user:approve-release > release-engineer:ship |
 
 ## Scoping (`scoping`)
 

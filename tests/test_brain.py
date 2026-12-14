@@ -521,10 +521,10 @@ class PipelineRenderTests(PipelineFixture):
         text = brain.render_agent(personas_by_name()["orchestrator"], "PROTOCOL", pipelines=self.pipelines)
         self.assertIn("## Pipelines", text)
         self.assertIn("| Pipeline | When | Steps |", text)
-        self.assertIn("| `spike` | Answer a \\| question. | architect → user:decide |", text)
+        self.assertIn("| `spike` | Answer a \\| question. | architect > user:decide |", text)
         self.assertIn("### Spike (`spike`)\n\nDo the spike.", text)
         self.assertIn("| `feature` |", text)
-        self.assertIn("engineer + platform-engineer? → tester → code-reviewer → adversarial-evaluator:code", text)
+        self.assertIn("engineer + platform-engineer? > tester > code-reviewer > adversarial-evaluator:code", text)
         self.assertNotIn("EXAMPLE-ONLY-TEXT", text)
         self.assertNotIn("walk-through", text)
         self.assertNotIn("Placeholder example", text)
@@ -694,6 +694,72 @@ class TrackerCliTests(unittest.TestCase):
         self.assertEqual(self.stored(), {"tracker": {"kind": "jira", "project": "ABC", "site": "example.atlassian.net"}})
         shown = subprocess.run(["make", "-s", "tracker"], cwd=ROOT, env=env, capture_output=True, text=True)
         self.assertIn('"project": "ABC"', shown.stdout)
+
+
+    def test_make_ignores_exported_variables_and_quotes_values(self):
+        if not shutil.which("make"):
+            self.skipTest("needs make")
+        env = {**os.environ, "BRAIN_HOME": str(self.home), "PROJECT": "LEAK", "DIR": "x", "KIND": "jira"}
+        shown = subprocess.run(["make", "-s", "tracker"], cwd=ROOT, env=env, capture_output=True, text=True)
+        self.assertEqual((shown.returncode, shown.stdout.strip()), (0, "none set"), shown.stderr)
+        odd = "it's here/$(echo x)"
+        out = subprocess.run(["make", "-s", "tracker", "KIND=markdown", f"DIR={odd}"],
+                             cwd=ROOT, env=env, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(self.stored(), {"tracker": {"kind": "markdown", "dir": odd}})
+
+    def test_write_keeps_permissions_and_follows_a_symlink(self):
+        real = self.home / "dotfiles" / "config.json"
+        real.parent.mkdir(parents=True)
+        real.write_text("{}\n")
+        real.chmod(0o640)
+        self.config.parent.mkdir(parents=True)
+        self.config.symlink_to(real)
+        self.assertEqual(self.run_tracker("--kind", "github").returncode, 0)
+        self.assertTrue(self.config.is_symlink())
+        self.assertEqual(oct(real.stat().st_mode & 0o777), oct(0o640))
+        self.assertEqual(json.loads(real.read_text()), {"tracker": {"kind": "github"}})
+
+    def test_unreadable_config_is_a_clean_error(self):
+        self.config.parent.mkdir(parents=True)
+        self.config.write_bytes(b"\xff\xfe not utf-8")
+        result = self.run_tracker("--kind", "github")
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(self.config.read_bytes(), b"\xff\xfe not utf-8")
+
+    def test_site_labels_are_checked_one_by_one(self):
+        for bad in ("a..b", "a.-b.com", "-a.com"):
+            self.assertEqual(self.run_tracker("--kind", "jira", "--project", "ABC", "--site", bad).returncode, 1, bad)
+
+
+class MarkdownStructureTests(PipelineFixture):
+    BASE = "---\nname: spike\ntitle: S\nwhen: W.\nsteps: architect > user:decide\n---\n\n"
+
+    def test_example_heading_inside_a_fence_does_not_split(self):
+        self.write("spike", text=self.BASE + "Body.\n\n```md\n## Example\n```\n\nMore body.\n\n## Example\n\nEX\n")
+        spike = next(p for p in brain.load_pipelines() if p.name == "spike")
+        self.assertIn("More body.", spike.body)
+        self.assertEqual(spike.example, "EX")
+
+    def test_sections_after_the_example_or_big_headings_in_the_body_are_errors(self):
+        for text in (self.BASE + "Body.\n\n## Example\n\nEX\n\n## Notes\n\nlost\n",
+                     self.BASE + "## Notes\n\nBody.\n",
+                     self.BASE + "Body.\n\n## Example\n\nA\n\n## Example\n\nB\n"):
+            self.write("spike", text=text)
+            self.assertTrue(any("pipelines/spike.md" in e for e in self.errors()), text)
+
+    def test_demote_skips_tilde_indented_and_long_fences_and_non_headings(self):
+        text = "# H\n~~~sh\n# c1\n~~~\n  ```\n# c2\n  ```\n````\n```\n# c3\n````\n#142 is not a heading\n## H2"
+        self.assertEqual(brain.demote(text),
+                         "## H\n~~~sh\n# c1\n~~~\n  ```\n# c2\n  ```\n````\n```\n# c3\n````\n#142 is not a heading\n### H2")
+
+    def test_the_same_step_twice_in_a_stage_is_an_error(self):
+        self.write("spike", "architect + architect > user:decide")
+        self.assertTrue(any("same step twice" in e for e in self.errors()))
+
+    def test_docs_explain_the_steps_notation(self):
+        self.assertIn(brain.STEPS_LEGEND, brain.render_docs(brain.load_pipelines()))
 
 
 if __name__ == "__main__":

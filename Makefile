@@ -15,8 +15,12 @@ render: ## Build Claude agents and herdr templates into build/
 docs: ## Regenerate docs/pipelines.md from pipelines/*.md
 	@$(BRAIN) docs
 
+# Pass a tracker setting only when it was given on the make command line, so an
+# exported PROJECT or DIR in the shell is ignored, and single-quote it safely.
+tracker_arg = $(if $(filter command line,$(origin $(1))),--$(2) '$(subst ','\'',$(value $(1)))')
+
 tracker: ## Show or set the default tracker: make tracker [KIND=github|jira|markdown PROJECT=ABC SITE=host DIR=docs/issues]
-	@$(PYTHON) scripts/tracker.py $(if $(KIND),--kind '$(KIND)') $(if $(PROJECT),--project '$(PROJECT)') $(if $(SITE),--site '$(SITE)') $(if $(DIR),--dir '$(DIR)')
+	@$(PYTHON) scripts/tracker.py $(call tracker_arg,KIND,kind) $(call tracker_arg,PROJECT,project) $(call tracker_arg,SITE,site) $(call tracker_arg,DIR,dir)
 
 install: ## Render, symlink into ~/.claude/agents and ~/.config/herdr-core/templates, add the pull hooks
 	@$(BRAIN) install
