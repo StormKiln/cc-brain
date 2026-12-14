@@ -1,12 +1,18 @@
 PYTHON ?= python3
 BRAIN  := $(PYTHON) scripts/brain.py
 
-.PHONY: help check render docs tracker install update uninstall status test set-default-agent unset-default-agent
+.PHONY: help list doctor check render docs tracker install update uninstall status test smoke quality set-default-agent unset-default-agent
 
 help: ## List targets
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-20s %s\n", $$1, $$2}'
 
-check: ## Validate personas, pipelines and permission rules; fail if docs/pipelines.md is stale
+list: ## Show each persona's model, effort, access and runtime
+	@$(BRAIN) list
+
+doctor: ## Check the prerequisites (python, git, make, claude, herdr, gh/acli, PATH)
+	@$(BRAIN) doctor
+
+check: ## Validate personas, pipelines and permission rules (fails if docs/pipelines.md is stale); show drift from this checkout
 	@$(BRAIN) check
 
 render: ## Build Claude agents and herdr templates into build/
@@ -29,7 +35,7 @@ update: ## Pull the latest changes and reinstall
 	@BRAIN_SKIP_HOOK=1 git pull --ff-only
 	@$(BRAIN) install
 
-uninstall: ## Remove only the links and git hooks this repo installed
+uninstall: ## Remove everything install wrote (links, launcher, hooks, build/, tracker setting, default agent); keeps work packets
 	@$(BRAIN) uninstall
 
 status: ## Show which personas are installed
@@ -37,6 +43,11 @@ status: ## Show which personas are installed
 
 test: ## Run the script's tests
 	@$(PYTHON) -m unittest discover -s tests -v
+
+smoke: ## Load every installed persona for real with `claude -p` (small, real requests; run `make install` first)
+	@$(BRAIN) smoke
+
+quality: check render test ## Everything CI runs
 
 set-default-agent: ## Make every new `claude` session start as the Orchestrator (edits ~/.claude/settings.json)
 	@$(PYTHON) scripts/set_default_agent.py orchestrator

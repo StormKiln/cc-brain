@@ -49,7 +49,11 @@ def main() -> int:
         print(f"backup: {backup}")
     tasks = str(tasks_dir())
     if agent == "--unset":
-        print("removed 'agent'" if data.pop("agent", None) is not None else "no 'agent' was set")
+        if data.get("agent") == "orchestrator":
+            data.pop("agent")
+            print("removed 'agent'")
+        else:
+            print("no 'agent' was set" if "agent" not in data else f"left 'agent' = {data['agent']!r} (not ours)")
         if tasks in dirs:
             dirs.remove(tasks)
             print(f"removed {tasks} from permissions.additionalDirectories")

@@ -33,7 +33,8 @@ files, so treat those as policy, not a sandbox.
 
 ## Rules the check enforces (`make check`)
 
-- Exactly these thirteen personas; `name` matches the file name.
+- Exactly these thirteen personas; `name` matches the file name, and each
+  has an `ACCESS` entry in `scripts/brain.py` for `make list`.
 - `model` and `effort` use values Claude Code accepts.
 - The Orchestrator's `tools` contains exactly one `Agent(...)` entry listing
   exactly the twelve specialists, so it cannot spawn anything else, and its

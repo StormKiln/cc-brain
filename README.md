@@ -95,6 +95,22 @@ up". The repo's [`CLAUDE.md`](CLAUDE.md) has it check your Claude Code version,
 run the installer, verify the result and ask before anything that changes
 settings beyond this repo's links.
 
+## Make targets
+
+`make help` lists them all. The ones you'll use most:
+
+| Target | What it does |
+|---|---|
+| `make doctor` | Checks the prerequisites: Python, git, make, Claude Code (2.1.295 or later), herdr, `gh` or `acli` for your tracker, and `~/.local/bin` on your `PATH`. Run it first. |
+| `make install` | Renders the personas and links them, the launcher and the pull hooks into place. |
+| `make list` | A table of every persona: model, effort, what it may change, and where it runs. |
+| `make status` | Which personas, launcher and hooks are installed, and from which checkout. |
+| `make check` | Validates the personas and pipelines, then shows any drift between this checkout and what's installed (a stale `build/`, a missing link, a link into another checkout). Drift is reported, not an error. |
+| `make smoke` | Loads every installed persona for real with `claude -p` and checks each one answers as itself. It makes one small request per persona on your account, so run it after an install, not on every change. |
+| `make quality` | Everything CI runs: `check`, `render` and `test`. |
+| `make uninstall` | Removes everything the installer wrote: the agent, template and launcher links, the pull hooks, `build/`, your tracker setting, an empty packet folder, and the default-agent setting if `make set-default-agent` added it. Work packets are kept. |
+| `make tracker` | Shows or sets your tracker (see above). |
+
 ## Running alongside another persona set
 
 cc-brain installs agents with plain names (`orchestrator`, `engineer`, ...)
@@ -106,8 +122,8 @@ cc-brain's.
 ## Changing a persona
 
 Edit `personas/<name>.md`, then `make install` (it re-renders; the installed
-files are symlinks, so nothing else to copy). `make check` and `make test` run
-in CI on every pull request.
+files are symlinks, so nothing else to copy). `make quality` runs what CI runs
+on every pull request; `make smoke` checks the installed personas load.
 
 Everyone else gets your change with a plain `git pull`: the hooks `make
 install` adds re-render and relink after every pull. `make update` pulls and

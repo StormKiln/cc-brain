@@ -15,12 +15,14 @@ Only links that point into this repo's build/ are ever replaced or removed.
 install also adds git hooks (post-merge, post-rewrite) to this clone so that a
 `git pull` re-renders and relinks by itself; uninstall removes them.
 
-Standard library only. Usage: brain.py {check,render,docs,install,uninstall,status}
+Standard library only.
+Usage: brain.py {check,render,docs,install,uninstall,status,list,doctor,smoke}
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shlex
@@ -64,6 +66,23 @@ SPECIALISTS = (
 MODELS = {"opus", "sonnet", "haiku", "fable", "inherit"}
 EFFORTS = {"low", "medium", "high", "xhigh", "max"}
 # Personas that must never be able to change files with the edit tools.
+# What each persona may change, for `make list`. "By rule" limits live in the
+# persona and the brief; the rest are enforced by its tool list.
+ACCESS = {
+    "orchestrator": "packet and git (by rule); starts the specialists",
+    "product-manager": "packet (by rule); files work items when briefed",
+    "architect": "packet (by rule)",
+    "ux-designer": "packet (by rule)",
+    "engineer": "code, briefed paths",
+    "platform-engineer": "infra, CI and deploy code, briefed paths",
+    "tester": "tests (by rule)",
+    "code-reviewer": "read-only (no Write/Edit tools)",
+    "tech-writer": "docs (by rule)",
+    "marketeer": "packet drafts (by rule)",
+    "adversarial-evaluator": "read-only (no Write/Edit tools)",
+    "release-engineer": "version and changelog; ships when briefed",
+    "sdet": "code, briefed paths",
+}
 READ_ONLY = {"adversarial-evaluator", "code-reviewer"}
 # Specialists that create tracker items, so they get personas/_shared/trackers.md
 # (the Orchestrator gets it too).
@@ -302,6 +321,9 @@ UNSAFE_PERMISSION_MODES = {"bypassPermissions"}
 
 def check(personas: list[Persona]) -> list[str]:
     errors: list[str] = []
+    missing_access = sorted(set((PRIMARY, *SPECIALISTS)) - set(ACCESS))
+    if missing_access:
+        errors.append(f"scripts/brain.py ACCESS has no entry for {missing_access}")
     names = {p.name for p in personas}
     expected = {PRIMARY, *SPECIALISTS}
     if names != expected:
@@ -498,20 +520,27 @@ def render_launcher() -> str:
     )
 
 
-def render(personas: list[Persona]) -> None:
+def rendered_files(personas: list[Persona]) -> dict[Path, str]:
+    """Every file `render` writes, keyed by its path under build/, with its content."""
     protocol = SHARED_PROTOCOL.read_text(encoding="utf-8").strip() + "\n"
     trackers = SHARED_TRACKERS.read_text(encoding="utf-8").strip() + "\n"
     pipelines = load_pipelines()
+    files: dict[Path, str] = {}
+    for p in personas:
+        files[BUILD_AGENTS / f"{p.name}.md"] = render_agent(p, protocol, trackers, pipelines)
+        files[BUILD_TEMPLATES / f"{p.name}.md"] = render_template(p)
+    files[BUILD_BIN / LAUNCHER] = render_launcher()
+    return files
+
+
+def render(personas: list[Persona]) -> None:
     for directory in (BUILD_AGENTS, BUILD_TEMPLATES, BUILD_BIN):
         if directory.exists():
             shutil.rmtree(directory)
         directory.mkdir(parents=True)
-    for p in personas:
-        (BUILD_AGENTS / f"{p.name}.md").write_text(render_agent(p, protocol, trackers, pipelines), encoding="utf-8")
-        (BUILD_TEMPLATES / f"{p.name}.md").write_text(render_template(p), encoding="utf-8")
-    launcher = BUILD_BIN / LAUNCHER
-    launcher.write_text(render_launcher())
-    launcher.chmod(0o755)
+    for path, text in rendered_files(personas).items():
+        path.write_text(text, encoding="utf-8")
+    (BUILD_BIN / LAUNCHER).chmod(0o755)
     print(f"rendered {len(personas)} personas into {BUILD}/")
 
 
@@ -644,6 +673,7 @@ def cmd_check(_: argparse.Namespace) -> int:
         print(f"error: {e}", file=sys.stderr)
     if not errors:
         print("personas and pipelines ok")
+        report_drift(load())
     return 1 if errors else 0
 
 
@@ -712,11 +742,20 @@ def cmd_install(args: argparse.Namespace) -> int:
     return 1 if conflicts else 0
 
 
+def tracker_module():
+    """scripts/tracker.py, imported on first use (it imports this module, so not at the top)."""
+    scripts = str(Path(__file__).resolve().parent)
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import tracker
+    return tracker
+
+
 def ask_for_tracker() -> None:
     """On an interactive install with no default tracker yet, ask for one. Never from the pull hook."""
     if os.environ.get("BRAIN_FROM_HOOK") or not sys.stdin.isatty():
         return
-    import tracker  # here, not at the top: tracker imports brain
+    tracker = tracker_module()
     if tracker.current() is None:
         try:
             tracker.prompt()
@@ -731,13 +770,41 @@ def on_path(directory: Path) -> bool:
 
 
 def cmd_uninstall(_: argparse.Namespace) -> int:
-    # The work packets in tasks_dir() are the user's records; uninstall keeps them.
+    """Remove everything install (and set-default-agent) wrote, except work packets."""
     n = (unlink_all(claude_agents_dir()) + unlink_all(herdr_templates_dir())
          + unlink_all(bin_dir(), LAUNCHER))
     hooks_dir, _ = git_hooks_dir()
     h = remove_hooks(hooks_dir) if hooks_dir else 0
     print(f"removed {n} links and {h} git hooks")
+    if BUILD.is_dir():
+        shutil.rmtree(BUILD)
+        print(f"removed {BUILD}/")
+    unset_default_agent_if_ours()
+    tracker = tracker_module()
+    tracker.forget()
+    # The work packets are the user's records: keep them, and say where they are.
+    tasks = tasks_dir()
+    for folder in (tasks, tasks.parent):
+        try:
+            folder.rmdir()  # only succeeds when empty
+            print(f"removed {folder}/")
+        except OSError:
+            if folder.is_dir():
+                print(f"kept {folder}/ (it holds your work packets; delete it yourself if you want)")
+                break
     return 0
+
+
+def unset_default_agent_if_ours() -> None:
+    """Undo set-default-agent, but only if this project set it (its tasks folder is listed)."""
+    settings = home() / ".claude" / "settings.json"
+    try:
+        data = json.loads(settings.read_text(encoding="utf-8"))
+        dirs = data["permissions"]["additionalDirectories"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return
+    if isinstance(dirs, list) and str(tasks_dir()) in dirs:
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "set_default_agent.py"), "--unset"], check=False)
 
 
 def link_state(target: Path) -> str:
@@ -765,11 +832,179 @@ def cmd_status(_: argparse.Namespace) -> int:
     return 0
 
 
+def access(p: Persona) -> str:
+    return ACCESS.get(p.name, "")
+
+
+def cmd_list(_: argparse.Namespace) -> int:
+    rows = [("Persona", "Model", "Effort", "Access", "Runtime")]
+    for p in sorted(load(), key=lambda p: (p.name != PRIMARY, (PRIMARY, *SPECIALISTS).index(p.name))):
+        runtime = f"main session (`{LAUNCHER}`)" if p.name == PRIMARY else "subagent, or a herdr pane"
+        rows.append((p.name, p.meta.get("model", ""), p.meta.get("effort", ""), access(p), runtime))
+    widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
+    for i, row in enumerate(rows):
+        print("  ".join(cell.ljust(w) for cell, w in zip(row, widths)).rstrip())
+        if i == 0:
+            print("  ".join("-" * w for w in widths))
+    print(f"\nEvery persona starts in {PERMISSION_MODE} mode; subagents inherit the main session's mode.")
+    return 0
+
+
+def drift(personas: list[Persona]) -> list[str]:
+    """How the build/ folder and the installed links differ from this checkout."""
+    problems = []
+    for path, text in rendered_files(personas).items():
+        rel = path.relative_to(BUILD.parent) if path.is_relative_to(BUILD.parent) else path
+        if not path.is_file():
+            problems.append(f"{rel}: not rendered yet")
+        elif path.read_text(encoding="utf-8") != text:
+            problems.append(f"{rel}: older than the sources")
+    expected = [(claude_agents_dir() / f"{p.name}.md", BUILD_AGENTS / f"{p.name}.md") for p in personas]
+    expected += [(herdr_templates_dir() / f"{p.name}.md", BUILD_TEMPLATES / f"{p.name}.md") for p in personas]
+    expected.append((bin_dir() / LAUNCHER, BUILD_BIN / LAUNCHER))
+    for link, source in expected:
+        if not (link.exists() or link.is_symlink()):
+            problems.append(f"{link}: not installed")
+        elif not ours(link):
+            problems.append(f"{link}: not ours (left untouched)")
+        elif link_target(link) != source.resolve():
+            problems.append(f"{link}: points at another checkout ({link_target(link).parent.parent.parent})")
+    return problems
+
+
+def report_drift(personas: list[Persona]) -> None:
+    problems = drift(personas)
+    if not problems:
+        print(f"installed copy matches this checkout ({ROOT})")
+        return
+    print(f"drift from this checkout ({ROOT}):")
+    groups: dict[str, list[str]] = {}
+    for problem in problems:
+        where, _, what = problem.rpartition(": ")
+        groups.setdefault(what, []).append(where)
+    for what, paths in groups.items():
+        print(f"  {what}: {paths[0]}" if len(paths) == 1 else f"  {what}: {len(paths)} files, e.g. {paths[0]}")
+    print("  (drift is reported, not an error: run `make install` to bring the installed copy in line)")
+
+
+MIN_CLAUDE = (2, 1, 295)
+MIN_PYTHON = (3, 9)
+
+
+def version_of(command: list[str]) -> tuple[int, ...] | None:
+    try:
+        out = subprocess.run(command, capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    m = re.search(r"(\d+)\.(\d+)\.(\d+)", out)
+    return tuple(int(g) for g in m.groups()) if m else None
+
+
+def doctor_checks() -> list[tuple[str, str, str]]:
+    """(OK | WARN | FAIL, check, detail) for each prerequisite."""
+    results = []
+
+    def add(level: str, name: str, detail: str) -> None:
+        results.append((level, name, detail))
+
+    py = sys.version_info[:3]
+    add("OK" if py[:2] >= MIN_PYTHON else "FAIL", "python3", ".".join(map(str, py))
+        + ("" if py[:2] >= MIN_PYTHON else f" (need {'.'.join(map(str, MIN_PYTHON))}+)"))
+    for tool in ("git", "make"):
+        add("OK" if shutil.which(tool) else "FAIL", tool, shutil.which(tool) or "not found")
+    if not shutil.which("claude"):
+        add("FAIL", "claude", "not found: install Claude Code (docs/setup.md section 1)")
+    else:
+        v = version_of(["claude", "--version"])
+        need = ".".join(map(str, MIN_CLAUDE))
+        if v is None:
+            add("WARN", "claude", "couldn't read `claude --version`")
+        else:
+            add("OK" if v >= MIN_CLAUDE else "FAIL", "claude",
+                ".".join(map(str, v)) + ("" if v >= MIN_CLAUDE else f" (need {need}+; run `claude update`)"))
+    add("OK" if shutil.which("hc") else "WARN", "herdr (hc)",
+        shutil.which("hc") or "not found: optional; personas run as subagents without it")
+    add("OK" if on_path(bin_dir()) else "WARN", "PATH", f"{bin_dir()} "
+        + ("is on PATH" if on_path(bin_dir()) else f"isn't on PATH, so `{LAUNCHER}` won't be found"))
+    add("WARN" if in_linked_worktree() else "OK", "checkout",
+        "a git worktree: install from your main clone" if in_linked_worktree() else f"main clone {ROOT}")
+    tracker = tracker_module()
+    kind = (tracker.current() or {}).get("kind")
+    add("OK", "tracker", kind or "not set: detected per repo (`make tracker` to choose)")
+    if kind in (None, "github"):
+        if not shutil.which("gh"):
+            add("WARN" if kind is None else "FAIL", "gh", "not found: needed for GitHub issues")
+        else:
+            ok = subprocess.run(["gh", "auth", "status"], capture_output=True).returncode == 0
+            add("OK" if ok else "WARN", "gh", "signed in" if ok else "not signed in: run `gh auth login`")
+    if kind == "jira":
+        add("OK" if shutil.which("acli") else "WARN", "acli",
+            shutil.which("acli") or "not found: fine if a Jira MCP server is configured; otherwise items are drafted for you")
+    return results
+
+
+def cmd_doctor(_: argparse.Namespace) -> int:
+    results = doctor_checks()
+    for level, name, detail in results:
+        print(f"{level:4}  {name:12} {detail}")
+    failed = sum(level == "FAIL" for level, _, _ in results)
+    print("\nall prerequisites met" if not failed else f"\n{failed} problem(s) to fix")
+    return 1 if failed else 0
+
+
+SMOKE_PROMPT = ("Smoke test. Reply with only the top-level Markdown heading of your instructions, "
+                "without the leading #.")
+
+
+def heading(p: Persona) -> str:
+    m = re.search(r"^# (.+)$", p.body, re.M)
+    return m.group(1).strip() if m else p.name
+
+
+def smoke_one(p: Persona, cwd: str) -> tuple[bool, str]:
+    command = ["claude", "-p", "--agent", p.name, "--tools", "", "--no-session-persistence", SMOKE_PROMPT]
+    try:
+        out = subprocess.run(command, capture_output=True, text=True, timeout=300, cwd=cwd)
+    except subprocess.TimeoutExpired:
+        return False, "timed out after 300s"
+    text = (out.stdout + out.stderr).strip()
+    if "not found" in text and "--agent" in text:
+        return False, "Claude Code didn't find the agent"
+    if out.returncode != 0:
+        return False, f"exit {out.returncode}: {text[-200:]}"
+    return heading(p).lower() in text.lower(), text.splitlines()[-1][:80] if text else "(no output)"
+
+
+def cmd_smoke(_: argparse.Namespace) -> int:
+    personas = load()
+    problems = [d for d in drift(personas) if d.startswith((str(claude_agents_dir()), str(BUILD_AGENTS.relative_to(BUILD.parent))))]
+    if problems:
+        for problem in problems:
+            print(f"error: {problem}", file=sys.stderr)
+        print("error: the installed agents aren't this checkout's; run `make install` first", file=sys.stderr)
+        return 1
+    if not shutil.which("claude"):
+        print("error: claude not found", file=sys.stderr)
+        return 1
+    import tempfile
+    from concurrent.futures import ThreadPoolExecutor
+    print(f"loading {len(personas)} personas with their own models (this makes real, small Claude requests)...")
+    with tempfile.TemporaryDirectory() as cwd, ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda p: (p, *smoke_one(p, cwd)), personas))
+    failed = 0
+    for p, ok, detail in results:
+        failed += not ok
+        print(f"{'ok' if ok else 'FAIL':4}  {p.name:22} {p.meta.get('model', ''):7} {detail}")
+    print(f"\n{len(results) - failed}/{len(results)} personas loaded")
+    return 1 if failed else 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     for name, fn in (("check", cmd_check), ("render", cmd_render), ("docs", cmd_docs), ("install", cmd_install),
-                     ("uninstall", cmd_uninstall), ("status", cmd_status)):
+                     ("uninstall", cmd_uninstall), ("status", cmd_status), ("list", cmd_list),
+                     ("doctor", cmd_doctor), ("smoke", cmd_smoke)):
         sub.add_parser(name).set_defaults(fn=fn)
     args = parser.parse_args()
     try:
