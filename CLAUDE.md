@@ -41,7 +41,8 @@ don't repeat or improvise its steps. In short:
    instead of `git pull` to get changes; don't edit their hooks or
    `core.hooksPath`.
 5. Ask which tracker they use (GitHub issues, Jira or Markdown files) and
-   run `make tracker` with their answer (setup.md section 3). If they don't
+   run `make tracker` with their answer; `make install` asks only in a
+   terminal, so it won't have asked when you ran it (setup.md section 3). If they don't
    know, skip it: detection picks GitHub or Markdown per repo.
 6. Ask before `make set-default-agent`. It edits `~/.claude/settings.json`
    and makes every `claude` session they start, in any repo, the

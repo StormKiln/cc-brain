@@ -105,6 +105,49 @@ def build_tracker(kind: str, project: str | None, site: str | None, directory: s
     return {"kind": kind, "dir": directory}
 
 
+def current() -> dict | None:
+    """The stored default tracker, or None if none is set or config.json can't be read."""
+    try:
+        tracker = read_config(config_path()).get("tracker")
+    except TrackerError:
+        return None
+    return tracker if isinstance(tracker, dict) else None
+
+
+def prompt(ask=input, say=print) -> dict | None:
+    """Ask which tracker to use and store it. Enter skips; returns what was stored."""
+    say("\nWhere do your work items live? The team files and reads them there.")
+    say("  1) GitHub issues   2) Jira   3) Markdown files in each repo")
+    say("  Enter) skip: use GitHub issues for repos on GitHub, Markdown files otherwise")
+    while True:
+        choice = ask("Tracker [1-3, Enter to skip]: ").strip().lower()
+        if not choice:
+            say("Skipped. Set it any time with `make tracker KIND=github|jira|markdown`.")
+            return None
+        kind = {"1": "github", "2": "jira", "3": "markdown"}.get(choice, choice)
+        if kind not in KINDS:
+            say("Please answer 1, 2 or 3, or press Enter to skip.")
+            continue
+        project = site = directory = None
+        if kind == "jira":
+            project = ask("Jira project key (e.g. ABC): ").strip() or None
+            site = ask("Jira site, optional (e.g. example.atlassian.net): ").strip() or None
+        elif kind == "markdown":
+            directory = ask(f"Folder in each repo [{DEFAULT_DIR}]: ").strip() or None
+        try:
+            tracker = build_tracker(kind, project, site, directory)
+            path = config_path()
+            config = read_config(path)
+            config["tracker"] = tracker
+            write_config(path, config)
+        except TrackerError as e:
+            say(f"error: {e}")
+            continue
+        say(f"Saved tracker = {json.dumps(tracker)} in {path}. A repo can override it with a "
+            "`Tracker:` line in its CLAUDE.md; change it with `make tracker`.")
+        return tracker
+
+
 def main(argv: list[str]) -> int:
     parser = Parser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--kind", choices=KINDS)

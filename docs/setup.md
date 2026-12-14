@@ -90,16 +90,16 @@ make status
 ### Choose your tracker
 
 Tell the team where your work items live: GitHub issues, Jira, or Markdown
-files in each repo. With no choice set, it uses GitHub issues for repos with a
-GitHub remote and Markdown files otherwise.
-
-```bash
+files in each repo. `make install` asks the first time you run it in a
+terminal, and again on later installs until it's set; it never asks from the
+`git pull` hook or without a terminal. To set or change it yourself: ```bash
 make tracker KIND=github          # or: KIND=jira PROJECT=ABC SITE=example.atlassian.net
                                   # or: KIND=markdown DIR=docs/issues
 ```
 
-A repo can override it with a `Tracker:` line in its `CLAUDE.md`. See
-[trackers.md](trackers.md).
+With no choice set, the team uses GitHub issues for repos with a GitHub
+remote and Markdown files otherwise. A repo can override your default with a
+`Tracker:` line in its `CLAUDE.md`. See [trackers.md](trackers.md).
 
 ## 4. Start as the Orchestrator
 

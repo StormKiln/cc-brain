@@ -9,7 +9,8 @@ built into their prompts.
 
 ## Choose your tracker
 
-Set your default once:
+`make install` asks for your default the first time you run it in a
+terminal. To set or change it yourself:
 
 ```bash
 make tracker KIND=github
