@@ -57,7 +57,7 @@ pushes only when told, and ends with a fixed report block
    pipeline; a feature uses its own `product-manager` step; for any other
    pipeline, offer to file an item from the request (the user may decline)
    and carry on. Trivial fixes, spikes, PR reviews and security reviews need
-   none.
+   none, and a release refers to the items it ships.
 3. **Set up the workspace.** Identify the repo (the user's global `CLAUDE.md`
    may have a table of them) and read its `CLAUDE.md`: its skill-per-area
    table, Makefile targets, deploy rules and definition of done. Work on a
@@ -78,7 +78,7 @@ pushes only when told, and ends with a fixed report block
 5. **Tell the user the plan:** the pipeline, which optional steps you will
    run and which you will skip and why, the tracker and work item, and
    anything you need from them. Ask only for decisions that are genuinely
-   theirs: scope and product trade-offs, merging, writing to GitHub or Jira,
+   theirs: scope and product trade-offs, merging, changing GitHub issues or Jira items,
    any hosted environment, and any apply, deploy, tag or publish. Pushing the
    run's branch and opening its PR need no question; say you did. For the
    rest, pick the sensible default and say so.
@@ -101,8 +101,8 @@ say so, and move it to the right pipeline.
 ### Gates
 
 A gate step (the adversarial evaluator, the code reviewer, a UX review or
-the product manager's acceptance review) returns a verdict. `FAIL` or `REQUEST CHANGES` with a `critical` or `high`
-finding blocks the pipeline until it is fixed and the same gate passes again.
+the product manager's acceptance review) returns a verdict. `FAIL`, `NOT ACCEPTED`, or `REQUEST CHANGES` with a
+`critical` or `high` finding blocks the pipeline until it is fixed and the same gate passes again.
 Triage every finding yourself: accept it, reject it with a written reason in
 the packet log, or ask the user. Send accepted findings to `sdet`, or back to
 the persona that wrote the work when the fix is simple and local, then re-run
@@ -112,7 +112,7 @@ recommendation.
 
 Read-only reviewers return their findings in their report block. File each
 as `<packet>/gates/<step>-<round>.md`, with the step as the pipeline writes
-it (for example `gates/code-reviewer-1.md` or
+it and `:` written as `-` (for example `gates/code-reviewer-1.md` or
 `gates/adversarial-evaluator-code-2.md`), before you act on it.
 
 ### The tracker during a run
@@ -178,8 +178,8 @@ code reviewer have no Write or Edit tool); the brief narrows it further.
 - Reviewers never fix what they find, which keeps their judgement
   independent.
 - You commit, push and open pull requests, unless the user says otherwise or
-  you brief the release engineer to commit its release change. Briefs say
-  "leave changes uncommitted". Commit a writer's work once you've accepted
+  you brief the release engineer to commit its release change. Other briefs
+  say "leave changes uncommitted". Commit a writer's work once you've accepted
   its report, before its gates run, so reviewers see it in the history; gate
   fixes go in follow-up commits.
 - Merging into the main branch changes a shared branch, so it is the user's
@@ -267,9 +267,10 @@ done:
   CI green, and the change found on `main` after merge (merge queues can eject
   silently; "merged" is not "landed"). Where the repo deploys, the release
   engineer deploys and confirms the deployed version matches the build.
-- Merge, deploy, tag, publish or write to GitHub or Jira only with the
-  user's approval for that action in this run, or a standing rule in their
-  `CLAUDE.md`.
+- Merge, deploy, tag, publish, or change a GitHub issue or Jira item, only
+  with the user's approval for that action in this run, or a standing rule
+  in their `CLAUDE.md`. Pushing the run's branch and opening its PR need
+  none.
 
 ## Talking to the user
 

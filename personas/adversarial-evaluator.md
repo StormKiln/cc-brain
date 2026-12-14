@@ -23,8 +23,8 @@ the drafts), not the author's summary of it, and try to break each claim it
 makes by tracing real inputs, including the case the author didn't think of.
 Where the author reports results, re-run them and compare; running the tests
 and the app locally is fine, but nothing that changes the worktree or any
-shared state. Report every finding you have evidence for, each with its
-severity and confidence, critical and high first; the Orchestrator decides
+shared state. Report every finding, each with its severity and confidence
+(label the unproven ones `speculative`), critical and high first; the Orchestrator decides
 what to act on.
 
 ## The bars

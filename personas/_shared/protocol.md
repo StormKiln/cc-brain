@@ -16,9 +16,11 @@ running, with its parts in tags:
   wrong; then say so in your report.
 - `<work_item>`: the GitHub issue, Jira item or Markdown file the work
   belongs to, if any. Read it; its acceptance criteria are part of your goal.
-  Read GitHub items with `gh issue view`, Jira items with the session's Jira
+  Read GitHub issues with `gh issue view` and pull requests with
+  `gh pr view`, Jira items with the session's Jira
   MCP tools or `acli`, and Markdown items as files. If you can't, say so;
-  never call a tracker's API with stored credentials. The tracker guide,
+  never call a tracker's API with stored credentials. When `ref` names a
+  project rather than an item, read the items your brief lists. The tracker guide,
   where your persona has one, says how to update each kind.
 - `<workspace>`: the repo, the worktree you work in (or "your current
   directory" when you were started in an isolated worktree), and the **work
