@@ -19,7 +19,8 @@ steps: product-manager? > ux-designer? > architect > adversarial-evaluator:desig
   maintainability first; the adversarial evaluator then attacks correctness
   and security.
 - **sdet?** Run it when a gate's findings need more than a one-line fix.
-  Afterwards, re-run only the gates whose findings changed.
+  Afterwards, re-run a gate only as the Orchestrator's gate rules allow:
+  after a blocking verdict, and only on what changed.
 - **tech-writer? and marketeer?** Run the tech writer when a public interface
   or documented behaviour changed, and the marketeer when users will notice
   the change. Either one brings in the content gate.
