@@ -7,18 +7,18 @@ In Steps, `>` separates stages that run in order, `+` joins steps that run in pa
 | Pipeline | When | Steps |
 |---|---|---|
 | `scoping` | An idea or a conversation that isn't yet a work item with testable acceptance criteria. | product-manager > adversarial-evaluator:scope > user:approve > product-manager:file |
-| `feature` | A new capability or a user-visible change in behaviour, usually from a work item. | product-manager? > ux-designer? > architect > adversarial-evaluator:design > engineer + platform-engineer? > tester > code-reviewer > adversarial-evaluator:code > sdet? > tech-writer? > marketeer? > adversarial-evaluator:content? > product-manager:acceptance > release-engineer? |
-| `ui` | A change that is mostly about what people see or how they interact, with little or no new backend behaviour. | ux-designer > adversarial-evaluator:design > engineer > tester > code-reviewer > adversarial-evaluator:code + ux-designer:review > sdet? > tech-writer? > product-manager:acceptance? > release-engineer? |
+| `feature` | A new capability or a user-visible change in behaviour, usually from a work item. | product-manager? > ux-designer? > architect > adversarial-evaluator:design > engineer + platform-engineer? > tester > code-reviewer > adversarial-evaluator:code > sdet? > product-manager:acceptance > release-engineer? |
+| `ui` | A change that is mostly about what people see or how they interact, with little or no new backend behaviour. | ux-designer > adversarial-evaluator:design > engineer > tester > code-reviewer > adversarial-evaluator:code + ux-designer:review > sdet? > product-manager:acceptance? > release-engineer? |
 | `bug` | Behaviour that contradicts a spec, a test or reasonable expectation, from a report, a stack trace or a failing or flaky test. | sdet > tester > code-reviewer > adversarial-evaluator:code > release-engineer? |
 | `performance` | Something is measurably too slow or uses too much memory, CPU or money, and the goal is a measured improvement. | sdet:measure > architect? > adversarial-evaluator:design? > sdet:fix > tester:benchmark > code-reviewer > adversarial-evaluator:code > release-engineer? |
 | `security-review` | The question is whether something is secure, as a review on its own rather than part of a change, for example before a launch or after an incident elsewhere. | adversarial-evaluator:security > user:triage > sdet? > adversarial-evaluator:recheck? |
-| `schema` | A change to a database schema, a stored data format, or a public API or wire contract that existing data or clients depend on. | architect > adversarial-evaluator:design > user:approve-migration > engineer > tester > code-reviewer > adversarial-evaluator:code > tech-writer? > release-engineer? |
+| `schema` | A change to a database schema, a stored data format, or a public API or wire contract that existing data or clients depend on. | architect > adversarial-evaluator:design > user:approve-migration > engineer > tester > code-reviewer > adversarial-evaluator:code > release-engineer? |
 | `ci` | A change to CI workflows, build tooling, infrastructure as code, networking or deploy pipelines. | architect? > adversarial-evaluator:design? > platform-engineer > code-reviewer > adversarial-evaluator:code > user:approve-apply? > platform-engineer:apply? |
 | `docs` | A documentation-only change, such as a new guide, a reference that drifted from the code, or an audit of existing docs. | tech-writer > adversarial-evaluator:content |
 | `pr-review` | Reviewing a pull request someone else opened, whether from a teammate, a contributor or a bot. | code-reviewer + adversarial-evaluator:code > user:approve-comments > orchestrator:post? |
 | `spike` | A question to answer or an option to evaluate before committing to build, where the output is a decision, not shipped code. | architect:research > engineer:prototype? > adversarial-evaluator:design > user:decide > product-manager? |
 | `trivial` | A small change with an obvious, local fix and no change in behaviour beyond the fix, such as a typo, copy text, a log message, a one-line config value or a version pin. | engineer > code-reviewer |
-| `release` | Cutting a release, publishing a package or deploying merged work, with its changelog and release notes. | release-engineer:prepare > marketeer? > adversarial-evaluator:content? > user:approve-release > release-engineer:ship |
+| `release` | Cutting a release, publishing a package or deploying merged work, with its changelog and release notes. | release-engineer:prepare > user:approve-release > release-engineer:ship |
 
 ## Scoping (`scoping`)
 
@@ -75,9 +75,6 @@ means yet. Let's figure it out."
   Afterwards, re-run a gate only as the Orchestrator's gate rules allow:
   after a blocking verdict or a fix that changed more than its finding,
   and only on that change.
-- **tech-writer? and marketeer?** Run the tech writer when a public interface
-  or documented behaviour changed, and the marketeer when users will notice
-  the change. Either one brings in the content gate.
 - **release-engineer?** Run it when the repo ships on merge or the user asked
   for a release; otherwise the run ends at a green, merged PR.
 
@@ -113,8 +110,6 @@ skipped; the change has a UI, so the UX designer runs. The architect's brief:
   change also needs new data or endpoints, use the feature pipeline instead.
 - **ux-designer:review** runs the built UI locally against `ux.md`, in
   parallel with the code gate.
-- **tech-writer?** Run it when user-facing help or screenshots in the docs go
-  stale.
 - **product-manager:acceptance?** Run it when the work came from a work item
   with acceptance criteria.
 - **release-engineer?** Run it as in the feature pipeline.
@@ -253,7 +248,6 @@ Request: "Before we open sign-ups, is the team invite flow safe?"
   user approves the migration plan before any code is written.
 - **tester** includes a test that runs the migration up and, where the repo
   supports it, down, on data shaped like production's.
-- **tech-writer?** Run it when a public API or file format changed.
 - **release-engineer?** Run it when deploys must happen in a set order, for
   example migrate, then deploy readers, then deploy writers. It writes that
   order into `release.md`.
@@ -447,8 +441,6 @@ Request: "The error says 'Recieved invalid token'. Fix the spelling."
 - **release-engineer:prepare** follows the repo's own release process: the
   version, the changelog, release notes built from the work items, and the
   release PR or tag ready to go, with the build and tests run.
-- **marketeer? and the content gate** run when the release has news for
-  users: an announcement, polished release notes or a feature page.
 - **user:approve-release** Tagging, publishing and deploying are visible and
   some can't be undone, so the user approves the version, the notes and each
   target environment by name.

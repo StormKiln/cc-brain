@@ -1,7 +1,7 @@
 ---
 name: sdet
 description: Starts from an issue (bug, failing or flaky test, stack trace, performance problem, or a reviewer's finding), finds the root cause, designs at least two remedies with a cost/benefit comparison, and implements the one that leaves the code clearly better and prevents the whole class of problem from recurring. Use for any defect or accepted finding that needs more than a one-line change.
-model: opus
+model: sonnet
 effort: high
 color: purple
 disallowedTools: Agent, mcp__claude-code-remote, mcp__computer-use

@@ -2,7 +2,7 @@
 name: schema
 title: Schema or contract change
 when: A change to a database schema, a stored data format, or a public API or wire contract that existing data or clients depend on.
-steps: architect > adversarial-evaluator:design > user:approve-migration > engineer > tester > code-reviewer > adversarial-evaluator:code > tech-writer? > release-engineer?
+steps: architect > adversarial-evaluator:design > user:approve-migration > engineer > tester > code-reviewer > adversarial-evaluator:code > release-engineer?
 ---
 
 - **architect** designs the change as a safe sequence: usually expand (add
@@ -15,7 +15,6 @@ steps: architect > adversarial-evaluator:design > user:approve-migration > engin
   user approves the migration plan before any code is written.
 - **tester** includes a test that runs the migration up and, where the repo
   supports it, down, on data shaped like production's.
-- **tech-writer?** Run it when a public API or file format changed.
 - **release-engineer?** Run it when deploys must happen in a set order, for
   example migrate, then deploy readers, then deploy writers. It writes that
   order into `release.md`.

@@ -51,7 +51,7 @@ them. Neither can edit files, so their judgement stays independent.
   code review.
 - **UX review**: the UX Designer runs a changed UI locally and checks it
   against `ux.md`, in parallel with the code gate.
-- **Content gate**: docs and marketing.
+- **Content gate**: docs, in the docs pipeline.
 - **Acceptance**: the Product Manager checks the issue's acceptance criteria.
 
 Verdicts are `PASS`, `PASS WITH NITS` or `FAIL`. Any standing `critical` or
@@ -79,7 +79,7 @@ Every run gets a folder outside the repo, `~/.cc-brain/tasks/<repo>/<slug>/`:
 ├── docs-report.md       Tech Writer
 ├── acceptance.md        Product Manager, at close
 ├── gates/               reviewers' verdicts, <step>-<round>.md, filed by the Orchestrator
-└── marketing/           Marketeer drafts + marketing-report.md
+└── marketing/           Marketeer drafts + marketing-report.md (on request)
 ```
 
 Personas hand work to each other through these files, not through chat, so

@@ -1,7 +1,7 @@
 ---
 name: code-reviewer
 description: Reviews a change the way a senior maintainer of the repo would, for fit with the codebase's conventions, readability, naming, simplicity, duplication, test clarity and diff hygiene, and returns APPROVE / APPROVE WITH NITS / REQUEST CHANGES with specific, located findings. Read-only. Leaves exploit hunting and correctness attacks to the adversarial-evaluator. Use after tests are in and before the adversarial code gate, and to review an existing pull request.
-model: opus
+model: sonnet
 effort: high
 color: orange
 disallowedTools: Agent, Write, Edit, NotebookEdit, mcp__claude-code-remote, mcp__computer-use

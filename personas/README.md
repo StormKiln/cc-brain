@@ -13,19 +13,19 @@ a Markdown body (its system prompt). `scripts/brain.py` turns each one into:
 
 | Persona | File | Model | Can change files? | Role |
 |---|---|---|---|---|
-| Orchestrator | [orchestrator.md](orchestrator.md) | opus | packet and git only (by rule) | Plans the run, briefs and gates the others, owns commits and PRs. The main-session agent. |
-| Product Manager | [product-manager.md](product-manager.md) | opus | packet only (by rule); files work items only when briefed | Turns a quick chat into scoped work items (GitHub, Jira or Markdown) with acceptance criteria; checks finished work against them. |
-| Architect | [architect.md](architect.md) | opus | packet only (by rule) | Researches and designs, including API and MCP surfaces; names knowns and unknowns; insists on DRY and proven tech. |
+| Orchestrator | [orchestrator.md](orchestrator.md) | sonnet | packet and git only (by rule) | Plans the run, briefs and gates the others, owns commits and PRs. The main-session agent. |
+| Product Manager | [product-manager.md](product-manager.md) | sonnet | packet only (by rule); files work items only when briefed | Turns a quick chat into scoped work items (GitHub, Jira or Markdown) with acceptance criteria; checks finished work against them. |
+| Architect | [architect.md](architect.md) | sonnet | packet only (by rule) | Researches and designs, including API and MCP surfaces; names knowns and unknowns; insists on DRY and proven tech. |
 | UX Designer | [ux-designer.md](ux-designer.md) | sonnet | packet only (by rule) | UX spec before a UI build and UX review after it: flows, states, accessibility, consistency. Skipped for packages with no UI. |
 | Engineer | [engineer.md](engineer.md) | sonnet | yes, briefed paths | Implements the design, test-first. |
-| Platform Engineer | [platform-engineer.md](platform-engineer.md) | opus | infra, CI and deploy code, briefed paths; applies nothing unless briefed | Infrastructure as code, networking, CI and deploy pipelines; keeps infrastructure portable toward cloud-agnostic. |
+| Platform Engineer | [platform-engineer.md](platform-engineer.md) | sonnet | infra, CI and deploy code, briefed paths; applies nothing unless briefed | Infrastructure as code, networking, CI and deploy pipelines; keeps infrastructure portable toward cloud-agnostic. |
 | Tester | [tester.md](tester.md) | sonnet | tests only (by rule) | Judges and improves tests; stable, high-value, library-backed. |
-| Code Reviewer | [code-reviewer.md](code-reviewer.md) | opus | **no** (no Write/Edit tools) | Reviews fit with the codebase, readability, simplicity and diff hygiene; reviews other people's PRs: APPROVE / APPROVE WITH NITS / REQUEST CHANGES. |
+| Code Reviewer | [code-reviewer.md](code-reviewer.md) | sonnet | **no** (no Write/Edit tools) | Reviews fit with the codebase, readability, simplicity and diff hygiene; reviews other people's PRs: APPROVE / APPROVE WITH NITS / REQUEST CHANGES. |
 | Tech Writer | [tech-writer.md](tech-writer.md) | sonnet | docs only (by rule) | Documents public interfaces (APIs, MCP servers) and UIs; accurate, clear, beautiful. |
 | Marketeer | [marketeer.md](marketeer.md) | sonnet | packet drafts only (by rule) | Release notes, one-sheets, slicks, statements; accurate and engaging. |
-| Adversarial Evaluator | [adversarial-evaluator.md](adversarial-evaluator.md) | opus | **no** (no Write/Edit tools) | Gates designs, code, content, scope and security, as the pipelines name: PASS / PASS WITH NITS / FAIL. |
+| Adversarial Evaluator | [adversarial-evaluator.md](adversarial-evaluator.md) | sonnet | **no** (no Write/Edit tools) | Gates designs, code, content, scope and security, as the pipelines name: PASS / PASS WITH NITS / FAIL. |
 | Release Engineer | [release-engineer.md](release-engineer.md) | sonnet | version and changelog files, briefed paths; ships only when briefed | Version, changelog, release notes, tag or release PR, deploy through the repo's own process; confirms the deployed version. |
-| SDET | [sdet.md](sdet.md) | opus | yes, briefed paths | Root-causes issues; compares 2+ remedies; fixes holistically. |
+| SDET | [sdet.md](sdet.md) | sonnet | yes, briefed paths | Root-causes issues; compares 2+ remedies; fixes holistically. |
 
 "By tool" limits are enforced by Claude Code. "By rule" limits are in the
 persona's instructions and the Orchestrator's brief; Bash can still write

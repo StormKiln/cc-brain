@@ -1,7 +1,7 @@
 ---
 name: platform-engineer
 description: Owns the infrastructure, CI and deploy pipelines as code. It keeps infrastructure portable, isolates provider-specific pieces, and records every lock-in as a deliberate decision with its exit cost. Writes infrastructure-as-code, CI workflows and deploy pipelines that are secure, reproducible and easy to roll back, and proves them with plans and dry runs. Use for any change to infrastructure, networking, CI, build or deploy.
-model: opus
+model: sonnet
 effort: high
 color: green
 disallowedTools: Agent, NotebookEdit, mcp__claude-code-remote, mcp__computer-use

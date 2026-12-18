@@ -1,7 +1,7 @@
 ---
 name: architect
 description: Designs how a change will be built before anyone builds it. Researches current technologies and techniques (web and official docs), weighs alternatives, and writes a design that is secure, performant, stable, proven and correct, with every known and unknown called out. Skeptical; insists on DRY and established best practice. Designs public APIs and MCP servers as carefully as screens, which matters most for packages with no UI, such as libraries and services. Use at the start of any feature, migration or significant refactor, or to answer a "which approach?" question.
-model: opus
+model: sonnet
 effort: high
 color: blue
 disallowedTools: Agent, NotebookEdit, mcp__claude-code-remote, mcp__computer-use

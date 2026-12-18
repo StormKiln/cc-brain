@@ -506,6 +506,13 @@ class PipelineCheckTests(PipelineFixture):
                          ["persona 'tech-writer' is never used by a pipeline; add it to a pipelines/*.md steps line"])
         self.assertTrue(any("never used" in e for e in brain.check(brain.load())))
 
+    def test_an_on_demand_persona_may_be_in_no_pipeline(self):
+        for path in self.dir.glob("*.md"):
+            path.write_text(path.read_text().replace("tech-writer", "engineer"))
+        with mock.patch.object(brain, "ON_DEMAND", ("tech-writer", "marketeer")):
+            self.assertEqual([e for e in self.errors() if "never used" in e], [])
+        self.assertIn("marketeer", brain.ON_DEMAND)
+
     def test_trackers_file_is_required(self):
         self.assertTrue(brain.SHARED_TRACKERS.is_file())
         with mock.patch.object(brain, "SHARED_TRACKERS", ROOT / "personas" / "_shared" / "absent.md"):

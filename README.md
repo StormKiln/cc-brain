@@ -11,10 +11,11 @@ item in your tracker (GitHub issues, Jira or Markdown files), the UX
 Designer and Architect design it, the Adversarial Evaluator challenges the
 design, the Engineer builds it (with the Platform Engineer for
 infrastructure), the Tester hardens the tests, the Code Reviewer and the
-Adversarial Evaluator review it, the SDET fixes what they find, the Tech
-Writer and Marketeer document and announce it, and the Release Engineer
-ships it. Bugs, performance work, schema changes, CI, docs, PR reviews,
-spikes, trivial fixes and releases each have their own, shorter pipeline.
+Adversarial Evaluator review it, the SDET fixes what they find, and the
+Release Engineer ships it. Docs changes have their own pipeline, where the
+Tech Writer works; the Marketeer is available when you ask. Bugs, performance
+work, schema changes, CI, PR reviews, spikes, trivial fixes and releases each
+have their own, shorter pipeline.
 Under herdr, each persona runs in its own terminal you can watch, peek at and
 steer.
 
@@ -24,8 +25,7 @@ flowchart LR
     O --> P[Product Manager<br/>work item] --> X[UX Designer<br/>UI only] --> A[Architect] --> G1{{Design gate<br/>Adversarial Evaluator}}
     G1 --> E[Engineer<br/>+ Platform Engineer] --> T[Tester] --> CR{{Code review<br/>Code Reviewer}} --> G2{{Code + security gate<br/>Adversarial Evaluator}}
     G2 -- findings --> S[SDET] -- re-gate --> G2
-    G2 --> W[Tech Writer] --> M[Marketeer] --> G4{{Content gate}}
-    G4 --> P2[Product Manager<br/>acceptance] --> R[Release Engineer] --> O
+    G2 --> P2[Product Manager<br/>acceptance] --> R[Release Engineer] --> O
 ```
 
 That's the feature pipeline; optional steps are skipped when they don't

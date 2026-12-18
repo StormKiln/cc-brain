@@ -64,6 +64,9 @@ SPECIALISTS = (
     "sdet",
 )
 MODELS = {"opus", "sonnet", "haiku", "fable", "inherit"}
+# Personas briefed only on request, so `make check` doesn't require a pipeline
+# to use them. Add a persona here only on purpose; the rule otherwise stands.
+ON_DEMAND = ("marketeer",)
 EFFORTS = {"low", "medium", "high", "xhigh", "max"}
 # Personas that must never be able to change files with the edit tools.
 # What each persona may change, for `make list`. "By rule" limits live in the
@@ -403,7 +406,7 @@ def check_pipelines() -> list[str]:
     if not errors:  # with a broken pipeline the usage report would only add noise
         used = set().union(*(p.actors() for p in built))
         for name in SPECIALISTS:
-            if name not in used:
+            if name not in used and name not in ON_DEMAND:
                 errors.append(f"persona '{name}' is never used by a pipeline; add it to a pipelines/*.md steps line")
     return errors
 

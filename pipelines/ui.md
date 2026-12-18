@@ -2,7 +2,7 @@
 name: ui
 title: UI change
 when: A change that is mostly about what people see or how they interact, with little or no new backend behaviour.
-steps: ux-designer > adversarial-evaluator:design > engineer > tester > code-reviewer > adversarial-evaluator:code + ux-designer:review > sdet? > tech-writer? > product-manager:acceptance? > release-engineer?
+steps: ux-designer > adversarial-evaluator:design > engineer > tester > code-reviewer > adversarial-evaluator:code + ux-designer:review > sdet? > product-manager:acceptance? > release-engineer?
 ---
 
 - **ux-designer** writes `ux.md` (flows, states, copy and accessibility
@@ -10,8 +10,6 @@ steps: ux-designer > adversarial-evaluator:design > engineer > tester > code-rev
   change also needs new data or endpoints, use the feature pipeline instead.
 - **ux-designer:review** runs the built UI locally against `ux.md`, in
   parallel with the code gate.
-- **tech-writer?** Run it when user-facing help or screenshots in the docs go
-  stale.
 - **product-manager:acceptance?** Run it when the work came from a work item
   with acceptance criteria.
 - **release-engineer?** Run it as in the feature pipeline.

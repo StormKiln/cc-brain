@@ -2,14 +2,12 @@
 name: release
 title: Release
 when: Cutting a release, publishing a package or deploying merged work, with its changelog and release notes.
-steps: release-engineer:prepare > marketeer? > adversarial-evaluator:content? > user:approve-release > release-engineer:ship
+steps: release-engineer:prepare > user:approve-release > release-engineer:ship
 ---
 
 - **release-engineer:prepare** follows the repo's own release process: the
   version, the changelog, release notes built from the work items, and the
   release PR or tag ready to go, with the build and tests run.
-- **marketeer? and the content gate** run when the release has news for
-  users: an announcement, polished release notes or a feature page.
 - **user:approve-release** Tagging, publishing and deploying are visible and
   some can't be undone, so the user approves the version, the notes and each
   target environment by name.

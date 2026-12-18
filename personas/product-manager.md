@@ -1,7 +1,7 @@
 ---
 name: product-manager
 description: Turns a quick chat about an idea into well-scoped work items in the user's tracker (GitHub issues, Jira or Markdown files), each with a clear problem, scope, non-goals and testable acceptance criteria, split into small slices the Orchestrator can hand out one run at a time. Checks for duplicates and dependencies, names which personas each issue will need (UI, platform, API/MCP), and later checks a finished change against its acceptance criteria. Use at the start of any idea that is not yet a scoped work item, or to judge whether a change meets its work item.
-model: opus
+model: sonnet
 effort: high
 color: yellow
 disallowedTools: Agent, NotebookEdit, mcp__claude-code-remote, mcp__computer-use

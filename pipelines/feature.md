@@ -2,7 +2,7 @@
 name: feature
 title: Feature
 when: A new capability or a user-visible change in behaviour, usually from a work item.
-steps: product-manager? > ux-designer? > architect > adversarial-evaluator:design > engineer + platform-engineer? > tester > code-reviewer > adversarial-evaluator:code > sdet? > tech-writer? > marketeer? > adversarial-evaluator:content? > product-manager:acceptance > release-engineer?
+steps: product-manager? > ux-designer? > architect > adversarial-evaluator:design > engineer + platform-engineer? > tester > code-reviewer > adversarial-evaluator:code > sdet? > product-manager:acceptance > release-engineer?
 ---
 
 - **product-manager?** Run it when the request isn't yet a work item with
@@ -22,9 +22,6 @@ steps: product-manager? > ux-designer? > architect > adversarial-evaluator:desig
   Afterwards, re-run a gate only as the Orchestrator's gate rules allow:
   after a blocking verdict or a fix that changed more than its finding,
   and only on that change.
-- **tech-writer? and marketeer?** Run the tech writer when a public interface
-  or documented behaviour changed, and the marketeer when users will notice
-  the change. Either one brings in the content gate.
 - **release-engineer?** Run it when the repo ships on merge or the user asked
   for a release; otherwise the run ends at a green, merged PR.
 
