@@ -37,8 +37,8 @@ don't repeat or improvise its steps. In short:
    their `PATH`, show them the line to add to their shell profile; don't edit
    the profile for them.
 4. Verify with `make check` (it should end `installed copy matches this
-   checkout`), `make status` (all 26 persona entries, the launcher and both
-   git hooks `installed`) and, if herdr is installed, `hc templates` (thirteen personas).
+   checkout`), `make status` (all 28 persona entries, the launcher and both
+   git hooks `installed`) and, if herdr is installed, `hc templates` (fourteen personas).
    If a hook shows `CONFLICT` or `not added`, tell them to use `make update`
    instead of `git pull` to get changes; don't edit their hooks or
    `core.hooksPath`. Offer `make smoke` to prove every persona loads; ask

@@ -19,6 +19,7 @@ a pipeline for one run, but only by telling you and logging the reason.
 | `feature` | a new capability or user-visible change |
 | `ui` | a change mostly about what people see |
 | `bug` | behaviour that's wrong |
+| `data-quality` | a question about what stored data holds, or a suspected data-quality problem |
 | `performance` | something measurably too slow or costly |
 | `security-review` | "is X secure?", as a review on its own |
 | `schema` | a database, data format or public contract change |
@@ -73,6 +74,7 @@ Every run gets a folder outside the repo, `~/.cc-brain/tasks/<repo>/<slug>/`:
 ├── implementation.md    Engineer
 ├── platform.md          Platform Engineer
 ├── test-report.md       Tester
+├── analysis-<topic>.md  Data Analyst (data runs)
 ├── sdet-<issue>.md      SDET, one per defect
 ├── perf-baseline.md     SDET (performance runs)
 ├── release.md           Release Engineer
@@ -90,6 +92,10 @@ with you what belongs in the repo (usually the design) and copies only that
 in. The `cc-brain` launcher (and `make set-default-agent`) add the folder to
 the session's allowed directories, so writing there doesn't prompt.
 
+A data run's raw extracts don't go in the packet. They go to a scratch folder,
+`~/.cc-brain/tasks/.scratch/<repo>/<slug>/`, which sits outside the packet and
+has mode 700. The Orchestrator deletes it when the run ends or is aborted.
+
 ## Permissions: three layers
 
 1. **Your Claude Code settings and permission mode.** The outer bound for
@@ -104,7 +110,7 @@ the session's allowed directories, so writing there doesn't prompt.
    Orchestrator's mode); nothing runs in `bypassPermissions`.
 2. **The persona's tools**, enforced by Claude Code:
    - only the Orchestrator has the `Agent` tool, and it can spawn only the
-     twelve specialists;
+     thirteen specialists;
    - no specialist can use the `claude-code-remote` (cloud sessions,
      scheduled tasks) or `computer-use` MCP servers;
    - the Adversarial Evaluator has no `Write`, `Edit` or `NotebookEdit`.

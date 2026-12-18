@@ -13,8 +13,8 @@ design, the Engineer builds it (with the Platform Engineer for
 infrastructure), the Tester hardens the tests, the Code Reviewer and the
 Adversarial Evaluator review it, the SDET fixes what they find, and the
 Release Engineer ships it. Docs changes have their own pipeline, where the
-Tech Writer works; the Marketeer is available when you ask. Bugs, performance
-work, schema changes, CI, PR reviews, spikes, trivial fixes and releases each
+Tech Writer works; the Marketeer is available when you ask. Bugs, data-quality
+checks, performance work, schema changes, CI, PR reviews, spikes, trivial fixes and releases each
 have their own, shorter pipeline.
 Under herdr, each persona runs in its own terminal you can watch, peek at and
 steer.
@@ -36,7 +36,7 @@ apply. Every pipeline, with an example, is in
 
 | Path | What |
 |---|---|
-| [`personas/`](personas/) | The thirteen personas, one Markdown file each, plus the shared working protocol. **The single source of truth.** |
+| [`personas/`](personas/) | The fourteen personas, one Markdown file each, plus the shared working protocol. **The single source of truth.** |
 | [`docs/setup.md`](docs/setup.md) | Install herdr and Claude Code, install the personas, make the Orchestrator your default. |
 | [`pipelines/`](pipelines/) | One file per kind of request: its steps, when the optional ones run, and an example brief. |
 | [`docs/how-it-works.md`](docs/how-it-works.md) | Pipelines, gates, work packets, permissions, and how herdr and subagents fit together. |

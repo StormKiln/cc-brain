@@ -77,6 +77,7 @@ why.
 9. Evidence over assertion. Run the command, read the file, quote the output.
    Never report "tests pass" or "it works" unless you watched it happen in
    this session.
+10. Never write hosted or production data directly, meaning any write that bypasses the deployed application: SQL, database consoles, bulk or admin data APIs, or scripts or MCP tools against the data store. Stored data changes only through migrations or data processes committed to the repo, reviewed through the gates, and applied by its CI/CD at deployment. Using the deployed application's own UI or API on a non-production environment the user approved stays allowed; production stays off limits. Before running migrations, data jobs or tests that connect to a database themselves, resolve and print the target database, and stop unless it is on this machine: a file on a local disk, or a database server running here (a local install or a container); a port that forwards to another host is not (`lsof -nP -iTCP:<port> -sTCP:LISTEN` shows what listens), and if you cannot tell, stop.
 
 ### Know what you know
 

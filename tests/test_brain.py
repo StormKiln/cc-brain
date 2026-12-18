@@ -44,6 +44,21 @@ def errors_after(name: str, **changes) -> list[str]:
     return brain.check(list(ps.values()))
 
 
+# The two settled lines, copied verbatim from the issue text. Each is one Markdown line. They pin that text
+# on purpose, so a change to either rule must change these constants too.
+NO_DIRECT_WRITE = "Never write hosted or production data directly, meaning any write that bypasses the deployed application: SQL, database consoles, bulk or admin data APIs, or scripts or MCP tools against the data store. Stored data changes only through migrations or data processes committed to the repo, reviewed through the gates, and applied by its CI/CD at deployment. Using the deployed application's own UI or API on a non-production environment the user approved stays allowed; production stays off limits. Before running migrations, data jobs or tests that connect to a database themselves, resolve and print the target database, and stop unless it is on this machine: a file on a local disk, or a database server running here (a local install or a container); a port that forwards to another host is not (`lsof -nP -iTCP:<port> -sTCP:LISTEN` shows what listens), and if you cannot tell, stop."
+WRITABLE_SET = '> The data-engineer may write only to a database file or container it created on this machine for this run, or a copy on this machine (file, or container it started) that the brief names; never a database reached over a network (including a file on a network mount or in a cloud-synced folder), or a localhost port it did not start, whatever the brief calls it.'
+NO_DIRECT_WRITE_PHRASE = "Never write hosted or production data directly"
+
+
+def rendered_agents() -> dict[str, str]:
+    return {p.stem: t for p, t in brain.rendered_files(brain.load()).items() if p.parent == brain.BUILD_AGENTS}
+
+
+def lines_with(text: str, phrase: str) -> list[str]:
+    return [line for line in text.splitlines() if phrase in line]
+
+
 class CheckTests(unittest.TestCase):
     def test_repo_personas_pass(self):
         self.assertEqual(brain.check(brain.load()), [])
@@ -97,6 +112,14 @@ class CheckTests(unittest.TestCase):
             tools = personas_by_name()["orchestrator"].meta["tools"].replace(f"{name}, ", "")
             errors = errors_after("orchestrator", tools=tools)
             self.assertTrue(any(f"missing ['{name}']" in e for e in errors), errors)
+
+    def test_folder_access_is_only_the_tasks_folder(self):
+        """Only these three `--add-dir` forms appear in the sources, so folder access stays the tasks folder."""
+        found = set()
+        for path in (*ROOT.glob("scripts/*.py"), *ROOT.glob("personas/**/*.md"), *ROOT.glob("pipelines/*.md")):
+            found |= set(re.findall(r'--add-dir[= ]"?[^ "]+', path.read_text(encoding="utf-8")))
+        self.assertEqual(found, {"--add-dir <dir>", '--add-dir="$HOME/.cc-brain/tasks',
+                                 "--add-dir={shlex.quote(str(tasks_dir()))}"})
 
     def test_missing_persona_fails(self):
         ps = personas_by_name()
@@ -208,10 +231,10 @@ class InstallTests(unittest.TestCase):
 
     def test_install_links_everything_and_uninstall_removes_it(self):
         self.assertEqual(self.install(), [])
-        self.assertEqual(len(list(self.agents.glob("*.md"))), 13)
-        self.assertEqual(len(list(brain.herdr_templates_dir().glob("*.md"))), 13)
+        self.assertEqual(len(list(self.agents.glob("*.md"))), 14)
+        self.assertEqual(len(list(brain.herdr_templates_dir().glob("*.md"))), 14)
         self.assertTrue(os.access(brain.bin_dir() / brain.LAUNCHER, os.X_OK))
-        self.assertEqual(self.uninstall(), 27)
+        self.assertEqual(self.uninstall(), 29)
 
     def test_the_users_own_files_in_their_bin_folder_are_left_alone(self):
         bin_dir = brain.bin_dir()
@@ -259,7 +282,7 @@ class InstallTests(unittest.TestCase):
         link.symlink_to(target)
 
         self.assertEqual(self.install(), [str(link)])
-        self.assertEqual(brain.unlink_all(self.agents), 12)
+        self.assertEqual(brain.unlink_all(self.agents), 13)
         self.assertEqual(link.resolve(), target.resolve())
 
     def test_relative_links_resolve_against_the_link_folder(self):
@@ -442,7 +465,22 @@ class PipelineCheckTests(PipelineFixture):
         specialists = brain.SPECIALISTS
         self.assertEqual(specialists.index("code-reviewer"), specialists.index("tester") + 1)
         self.assertEqual(specialists.index("release-engineer"), specialists.index("adversarial-evaluator") + 1)
-        self.assertEqual(len(brain.PIPELINES), 13)
+        self.assertEqual(len(brain.PIPELINES), 14)
+
+    def test_data_quality_and_bug_steps(self):
+        pipelines = {pl.name: pl for pl in brain.load_pipelines()}
+        self.assertEqual(pipelines["data-quality"].steps_text(), "data-analyst > user:decide")
+        self.assertEqual(pipelines["bug"].steps_text(),
+                         "data-analyst:check? > sdet > tester > code-reviewer > adversarial-evaluator:code > release-engineer?")
+        self.assertIn("data-quality", brain.PIPELINES)
+        bug = " ".join(pipelines["bug"].body.split())
+        self.assertIn("data-analyst:check", bug)
+        self.assertIn("out loud", bug)
+        quality = " ".join(pipelines["data-quality"].body.split())
+        for phrase in ("supported, not supported or can't tell", "needs the user's yes and a budget first",
+                       "needs no worktree", "a source confirmed local (rule 3 in [`personas/_shared/data.md`](../personas/_shared/data.md)) needs neither", "a `bug` run", "a `schema` run", "scratch folder is deleted"):
+            self.assertIn(phrase, quality, phrase)
+        self.assertIn('step="data-analyst"', pipelines["data-quality"].example)
 
     def test_missing_and_extra_pipeline_files_fail(self):
         (self.dir / "spike.md").unlink()
@@ -830,6 +868,263 @@ class TrackerPromptTests(unittest.TestCase):
             prompt.assert_not_called()
 
 
+class DataRulesTests(unittest.TestCase):
+    """personas/_shared/data.md goes to the personas in DATA_PERSONAS, after the protocol."""
+
+    def render(self, name: str) -> str:
+        return brain.render_agent(personas_by_name()[name], "PROTOCOL", "TRACKERS-TEXT\n", brain.load_pipelines(),
+                                  data="DATA-TEXT\n")
+
+    def rule(self, n: int) -> str:
+        """The text of data rule `n`, whitespace-normalised."""
+        text = brain.SHARED_DATA.read_text(encoding="utf-8")
+        body = re.split(rf"^### {n}\. ", text, flags=re.M)[1]
+        return " ".join(re.split(r"^### \d+\. ", body, flags=re.M)[0].split())
+
+    def test_data_file_is_required(self):
+        self.assertTrue(brain.SHARED_DATA.is_file())
+        with mock.patch.object(brain, "SHARED_DATA", ROOT / "personas" / "_shared" / "absent.md"):
+            self.assertIn("missing personas/_shared/absent.md", brain.check(brain.load()))
+
+    def test_data_personas_must_be_specialists(self):
+        for stray in ("nobody", brain.PRIMARY):  # the Orchestrator is not a specialist: it must never get the data rules
+            with self.subTest(stray=stray), mock.patch.object(brain, "DATA_PERSONAS", {"engineer", stray}):
+                errors = brain.check(brain.load())
+            self.assertTrue(any(f"DATA_PERSONAS names ['{stray}']" in e for e in errors), errors)
+
+    def test_data_text_goes_to_data_personas_only_and_after_the_protocol(self):
+        with mock.patch.object(brain, "DATA_PERSONAS", {"engineer"}):
+            text = self.render("engineer")
+            self.assertLess(text.index("PROTOCOL"), text.index("DATA-TEXT"))
+            for name in set(brain.SPECIALISTS) - {"engineer"}:
+                self.assertNotIn("DATA-TEXT", self.render(name), name)
+            self.assertNotIn("DATA-TEXT", self.render("orchestrator"))
+
+    def test_data_text_goes_before_the_trackers(self):
+        with mock.patch.object(brain, "DATA_PERSONAS", {"product-manager"}):
+            text = self.render("product-manager")
+        self.assertLess(text.index("DATA-TEXT"), text.index("TRACKERS-TEXT"))
+
+    def test_render_without_data_text_adds_nothing(self):
+        with mock.patch.object(brain, "DATA_PERSONAS", {"engineer"}):
+            plain = brain.render_agent(personas_by_name()["engineer"], "PROTOCOL")
+        self.assertNotIn("DATA-TEXT", plain)
+
+    def test_render_writes_data_rules_into_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            build = Path(tmp) / "build"
+            with (mock.patch.object(brain, "BUILD", build), mock.patch.object(brain, "BUILD_AGENTS", build / "a"),
+                  mock.patch.object(brain, "BUILD_TEMPLATES", build / "t"), mock.patch.object(brain, "BUILD_BIN", build / "b")):
+                brain.render(brain.load())
+            marker = brain.SHARED_DATA.read_text().strip()
+            self.assertIn(marker, (build / "a" / "data-analyst.md").read_text())
+            self.assertNotIn(marker, (build / "a" / "engineer.md").read_text())
+
+    def test_data_rules_name_the_read_only_modes_budget_and_scratch_folder(self):
+        text = brain.SHARED_DATA.read_text(encoding="utf-8")
+        for n in range(1, 7):
+            self.assertIn(f"### {n}. ", text)
+        for phrase in (
+            "sqlite3 -readonly", "?mode=ro", "read_only=True", "(READ_ONLY)", "SET TRANSACTION READ ONLY", "`GET` only",
+            "Never call an MCP or connector tool that can create, update, delete or run",
+            "STATUS: blocked", "estimates the cost", "~/.cc-brain/tasks/.scratch/<repo>/<slug>/",
+            "before the first data persona's brief", "counts, aggregates and internal numeric", "connection strings",
+            "Protocol rule 10 is about writes", "is allowed on production too",
+            "If a permission check blocks an approved read", "never retry it another way",
+        ):
+            self.assertIn(phrase, " ".join(text.split()), phrase)
+        self.assertEqual(lines_with(text, NO_DIRECT_WRITE_PHRASE), [])
+
+    def test_local_versus_hosted_is_defined(self):
+        rule3 = self.rule(3)
+        for phrase in ("A source is **local** only if it is a file on a local disk, or a server process running on this "
+                       "machine", "and the persona has confirmed that", "Everything else is **hosted**",
+                       "a port that forwards elsewhere", "lsof -nP -iTCP:<port> -sTCP:LISTEN", "network or cloud-synced mount",
+                       "a shared source", "anything it can't confirm", "If unsure, stop with `STATUS: blocked`",
+                       "confirm the resolved path is on a local disk (for example with `df` on the path)",
+                       "a symlink or mount can point at a network share"):
+            self.assertIn(phrase, rule3, phrase)
+        self.assertIn("a shared source is hosted", self.rule(1))
+
+    def test_hosted_reads_need_a_named_read_only_mechanism(self):
+        rule2 = self.rule(2)
+        for phrase in ("the brief must name the read-only mechanism: a read-only role or credential, or a connection the "
+                       "user said is read-only", "Without one, stop with `STATUS: blocked`",
+                       "`SET TRANSACTION READ ONLY` is an extra guard, never the mechanism",
+                       "never an endpoint that starts work or cost", "even with `GET`", "sqlite3 -readonly -safe"):
+            self.assertIn(phrase, rule2, phrase)
+
+    def test_budget_is_tallied_and_enforced_mid_query(self):
+        rule4 = self.rule(4)
+        for phrase in ("running tally in the budget's unit", "stops when the tally reaches the approved budget",
+                       "even mid-query or mid-pagination", "reports what it spent so far",
+                       "If the unit can't be measured, it stops and says so",
+                       "bound each statement on the server (a `LIMIT`, a statement timeout, a bytes-billed cap)",
+                       "so one request can't spend more than what is left", "when that isn't possible, it stops and says so"):
+            self.assertIn(phrase, rule4, phrase)
+
+    def test_scratch_lifecycle_repo_ban_and_source_roles(self):
+        rule5 = self.rule(5)
+        for phrase in ("(mode 700)", "deletes it when the run ends or is aborted",
+                       "When a data run is paused, it tells the user the folder still exists",
+                       "never writes in any repository directory, the main clone included",
+                       "by its role (for example \"staging reporting API\"), never by a customer or site name"):
+            self.assertIn(phrase, rule5, phrase)
+
+    def test_data_rules_go_to_data_personas_only(self):
+        self.assertEqual(brain.DATA_PERSONAS, {"data-analyst"})
+        rules = brain.SHARED_DATA.read_text(encoding="utf-8").strip()
+        for name, text in rendered_agents().items():
+            if name in brain.DATA_PERSONAS:
+                self.assertIn(rules, text, name)
+            else:
+                self.assertNotIn("## Data handling", text, name)
+        self.assertNotIn("sqlite3 -readonly", rendered_agents()["sdet"])
+
+    def test_data_rules_follow_the_protocol_in_the_analyst(self):
+        text = rendered_agents()["data-analyst"]
+        self.assertLess(text.index("## Working protocol"), text.index("## Data handling"))
+
+    def test_writable_set_is_one_identical_line(self):
+        agents = rendered_agents()
+        self.assertGreaterEqual(len(lines_with(agents["data-analyst"], "The data-engineer may write only to")), 1)
+        hits = {line for text in agents.values() for line in lines_with(text, "The data-engineer may write only to")}
+        self.assertEqual(hits, {WRITABLE_SET})
+
+    def test_data_analyst_frontmatter_and_access(self):
+        meta = personas_by_name()["data-analyst"].meta
+        self.assertEqual(meta["model"], "sonnet")
+        denied = {d.strip() for d in meta["disallowedTools"].split(",")}
+        self.assertTrue({"Agent", "Edit", "NotebookEdit", "mcp__claude-code-remote", "mcp__computer-use"} <= denied, denied)
+        self.assertEqual(brain.ACCESS["data-analyst"], "packet (by rule); read-only on data sources (by rule)")
+        self.assertIn("data-analyst", brain.SPECIALISTS)
+
+    def test_writable_set_is_in_data_rules_as_one_line(self):
+        self.assertEqual(lines_with(brain.SHARED_DATA.read_text(encoding="utf-8"), "The data-engineer may write only to"),
+                         [WRITABLE_SET])
+
+
+class ProtocolRuleTests(unittest.TestCase):
+    """Hard rule 10, the no-direct-write rule, reaches every specialist as one identical line."""
+
+    def test_no_direct_write_is_one_identical_line_everywhere(self):
+        agents = rendered_agents()
+        for name in brain.SPECIALISTS:
+            self.assertEqual(len(lines_with(agents[name], NO_DIRECT_WRITE_PHRASE)), 1, name)
+        hits = {line for text in agents.values() for line in lines_with(text, NO_DIRECT_WRITE_PHRASE)}
+        self.assertEqual(len(hits), 1, hits)
+        line = hits.pop()
+        self.assertEqual(line, f"10. {NO_DIRECT_WRITE}")
+        self.assertIn("a port that forwards to another host is not", line)
+        self.assertIn("if you cannot tell, stop", line)
+
+    def test_the_rule_is_the_last_hard_rule(self):
+        text = brain.SHARED_PROTOCOL.read_text(encoding="utf-8")
+        rules = re.findall(r"^(\d+)\. ", text.split("### Hard rules")[1].split("### Know what you know")[0], re.M)
+        self.assertEqual(rules, [str(n) for n in range(1, 11)])
+
+
+class DeployDataBoundaryTests(unittest.TestCase):
+    """Rule 10 stays verbatim, so the deploy personas carry the migration boundary in their own text."""
+
+    def test_deploy_personas_never_migrate_from_their_own_shell(self):
+        for name in ("release-engineer", "platform-engineer"):
+            body = " ".join(personas_by_name()[name].body.split())
+            for phrase in ("not direct data writes" if name == "release-engineer" else "is not a direct data write",
+                           "only by triggering the repo's CI/CD or deploy system" if name == "release-engineer"
+                           else "only through the repo's CI/CD or deploy system",
+                           "never from your own shell against a hosted database", "report it as a blocker"):
+                self.assertIn(phrase, body, f"{name}: {phrase}")
+        release = " ".join(personas_by_name()["release-engineer"].body.split())
+        self.assertIn("reading the deployed version afterwards", release)
+        self.assertIn("stop and report it as a blocker", release)
+
+
+class OrchestratorDataTests(unittest.TestCase):
+    """The Orchestrator's data rules: routing, the scratch folder, and the Hosted environments section."""
+
+    def setUp(self):
+        self.body = personas_by_name()["orchestrator"].body
+        self.flat = " ".join(self.body.split())
+
+    def section(self, heading: str) -> str:
+        """The text under `heading` up to the next heading, whitespace-normalised."""
+        level = heading.split()[0]
+        start = self.body.index(heading + "\n")
+        rest = self.body[start + len(heading):]
+        end = re.search(rf"^#{{1,{len(level)}}} ", rest, re.M)
+        return " ".join((rest[:end.start()] if end else rest).split())
+
+    def bullet(self, section: str, name: str) -> str:
+        start = section.index(f"- **{name}.**")
+        end = section.find(" - **", start + 1)
+        return section[start:end if end != -1 else len(section)]
+
+    def test_hosted_environments_rules(self):
+        hosted = self.section("### Hosted environments")
+        for phrase in ("bypasses the deployed application", "release engineer and the platform engineer",
+                       "never includes a direct write", "CI/CD or deploy system runs them", "user's yes for that source",
+                       "stated unit", "packet log", "remaining budget"):
+            self.assertIn(phrase, hosted, phrase)
+        production = self.bullet(hosted, "Production")
+        for phrase in ("a data persona, for read-only queries of a source approved under Reading data",
+                       "its read of the deployed version", "never runs migrations or data jobs from its own shell"):
+            self.assertIn(phrase, production, phrase)
+        writes = self.bullet(hosted, "No direct data writes")
+        self.assertIn("on production, only the actions in the Production bullet", writes)
+        self.assertNotIn("production stays off limits", writes)
+        self.assertIn("Protocol rule 10 applies to every specialist", writes)
+        self.assertIn("none writes hosted or production data directly, meaning", writes)
+        self.assertIn("the release engineer and the platform engineer act there only for an action the user approved", writes)
+        self.assertIn("a data persona only runs approved read-only queries", writes)
+        self.assertNotIn("Only the release engineer and the platform engineer act there", writes)
+        self.assertIn("approved for that environment by name", writes)
+        self.assertIn("would run migrations or data jobs from the local shell against hosted data, the release engineer "
+                      "reports a blocker", production)
+
+    def test_the_orchestrator_never_quotes_the_protocol_rule(self):
+        agents = rendered_agents()
+        self.assertEqual(lines_with(agents["orchestrator"], NO_DIRECT_WRITE_PHRASE), [])
+        self.assertEqual(sorted(n for n, text in agents.items() if NO_DIRECT_WRITE_PHRASE not in text), ["orchestrator"])
+
+    def test_scratch_folder_is_created_and_deleted(self):
+        for phrase in ("~/.cc-brain/tasks/.scratch/<repo>/<slug>/", "Before the first data persona's brief",
+                       "with mode 700", "Delete it when the run ends or is aborted",
+                       "When a data run is paused, tell the user the folder still exists"):
+            self.assertIn(phrase, self.flat, phrase)
+
+    def test_a_pipeline_that_changes_no_repo_files_needs_no_worktree(self):
+        self.assertIn("A pipeline that changes no repo files (such as data-quality) needs no worktree", self.flat)
+        self.assertIn("never let it write in the main clone", self.flat)
+
+    def test_data_budget_tracking_and_local_definition(self):
+        hosted = self.section("### Hosted environments")
+        self.assertIn("A data persona that ends without a report counts as having spent its whole allocation",
+                      self.bullet(hosted, "Budget tracking"))
+        reading = self.bullet(hosted, "Reading data")
+        for phrase in ("a forwarded port, a network or cloud-synced mount or a shared source is hosted",
+                       "name the read-only mechanism in the brief",
+                       "refer to a source by its role (for example \"staging reporting API\"), never by a customer or site name",
+                       "keep names, email addresses, free text and raw rows out"):
+            self.assertIn(phrase, reading, phrase)
+
+    def test_data_work_routes_stored_data_claims_to_the_analyst(self):
+        data_work = self.section("### Data work")
+        for phrase in ("data-analyst", "sdet", "architect", "data-quality", "out loud"):
+            self.assertIn(phrase, data_work, phrase)
+
+    def test_pipeline_list_names_data_quality(self):
+        self.assertIn("bug, data-quality, performance", self.flat)
+
+    def test_hosted_data_sources_and_budgets_are_the_users_to_decide(self):
+        self.assertIn("any hosted environment or hosted data source and its budget", self.flat)
+
+    def test_team_row_and_spawn_list_name_the_analyst(self):
+        meta = personas_by_name()["orchestrator"].meta
+        self.assertIn("sdet, data-analyst)", meta["tools"])
+        self.assertIn("| `data-analyst` | sonnet |", self.body)
+
+
 class MakeTargetTests(InstallTests):
     """list, doctor, drift (check), smoke and the full uninstall, against a fake home and checkout."""
 
@@ -845,6 +1140,7 @@ class MakeTargetTests(InstallTests):
         for name in (brain.PRIMARY, *brain.SPECIALISTS):
             self.assertIn(name, out)
         self.assertIn("read-only (no Write/Edit tools)", out)
+        self.assertIn("packet (by rule); read-only on data sources (by rule)", out)
         self.assertIn(f"main session (`{brain.LAUNCHER}`)", out)
 
     def test_every_persona_needs_an_access_entry(self):

@@ -70,8 +70,8 @@ cd ~/code/cc-brain && make install
 
 | Into | What | Used by |
 |---|---|---|
-| `~/.claude/agents/<name>.md` | 13 Claude Code agents | `claude --agent …` and the Orchestrator's `Agent` tool |
-| `~/.config/herdr-core/templates/<name>.md` | 13 herdr templates | `hc run <name> "task"` |
+| `~/.claude/agents/<name>.md` | 14 Claude Code agents | `claude --agent …` and the Orchestrator's `Agent` tool |
+| `~/.config/herdr-core/templates/<name>.md` | 14 herdr templates | `hc run <name> "task"` |
 | `~/.local/bin/cc-brain` | the launcher | you, to start the Orchestrator |
 
 and creates `~/.cc-brain/tasks/`, where the work packets live. `~/.local/bin`
@@ -152,7 +152,7 @@ Undo with `make unset-default-agent`, which removes both again. With the default
 Know what the default changes. It applies to **every** `claude` you start:
 personal projects, scripted `claude -p` runs, and the plain Claude Code that
 herdr's + menu opens. In all of them the Orchestrator's prompt replaces the
-default one, and the session can spawn only the twelve specialists (no
+default one, and the session can spawn only the thirteen specialists (no
 general-purpose or Explore subagents). If you want the Orchestrator only some
 of the time, skip the default and use `cc-brain` or the herdr button below.
 
@@ -160,7 +160,7 @@ What changes when the Orchestrator is the main agent:
 
 - Its persona **replaces** Claude Code's default system prompt. Your
   `CLAUDE.md` files still load, and the persona defers to them.
-- It can spawn only the twelve specialists (enforced by Claude Code), and it
+- It can spawn only the thirteen specialists (enforced by Claude Code), and it
   has no MCP servers beyond what your settings allow every session. Add servers to the `tools:` line in `personas/orchestrator.md` if it
   needs them.
 - It is meant to coordinate, not to code. For a quick, hands-on session
@@ -219,10 +219,10 @@ expanded).
 - [ ] `make doctor` reports no `FAIL`.
 - [ ] `make check` says `installed copy matches this checkout`.
 - [ ] `make smoke` loads every persona.
-- [ ] `make status` shows all 26 persona entries and the launcher as
+- [ ] `make status` shows all 28 persona entries and the launcher as
       `installed`, pointing at your main clone, and both git hooks as `installed` (install refuses to run from a git worktree unless you set
       `BRAIN_ALLOW_WORKTREE=1`).
-- [ ] `hc templates` lists the thirteen personas.
+- [ ] `hc templates` lists the fourteen personas.
 - [ ] `cc-brain` shows `@orchestrator` in its header and starts in auto mode
       (the mode shows in the footer; `Shift+Tab` cycles it).
 - [ ] Trust each repo folder once in a normal `claude` session before the
@@ -262,7 +262,7 @@ Checked with git 2.43 on Linux, December 2026.
 |---|---|
 | `hc run architect …` says the first message was not sent, `blocked (permission)` | The persona is at a prompt, usually folder trust. The Orchestrator shows you its text and waits. Answer it yourself in the pane (peek it in herdr, or `hc attach <name>`), then tell the Orchestrator to resend the brief. |
 | A persona shows no status in herdr | It is not reporting OSC 7501 status. Update Claude Code to 2.1.295 or later (`claude update`). Programs inside tmux inside a herdr pane cannot report status. |
-| Orchestrator says it cannot spawn an agent type | By design it can spawn only the twelve specialists. Add a persona to this repo and its name to the `Agent(...)` list. |
+| Orchestrator says it cannot spawn an agent type | By design it can spawn only the thirteen specialists. Add a persona to this repo and its name to the `Agent(...)` list. |
 | `make install` reports `skipped (not ours)` | A file with that name already exists in `~/.claude/agents`, the templates folder or `~/.local/bin`. Rename or move yours, then install again. |
 | `cc-brain: command not found` | `~/.local/bin` isn't on your `PATH`. Add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile and open a new terminal. |
 | Sessions start in manual mode, not auto | Auto mode isn't available to you (plan, model, or an admin's `disableAutoMode`). Claude Code falls back to prompting; see <https://code.claude.com/docs/en/permission-modes>. |

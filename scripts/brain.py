@@ -2,7 +2,8 @@
 """Render, check and install the cc-brain personas.
 
 One source file per persona (personas/<name>.md) produces:
-  build/claude-agents/<name>.md    Claude Code agent (persona + shared protocol)
+  build/claude-agents/<name>.md    Claude Code agent (persona + shared protocol;
+                                   data personas also get the data rules)
   build/herdr-templates/<name>.md  herdr-core template that launches that agent
 plus build/bin/cc-brain, a POSIX sh launcher that starts the Orchestrator.
 The Orchestrator's agent also gets a generated `## Pipelines` section built from
@@ -36,6 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PERSONAS = ROOT / "personas"
 SHARED_PROTOCOL = PERSONAS / "_shared" / "protocol.md"
 SHARED_TRACKERS = PERSONAS / "_shared" / "trackers.md"
+SHARED_DATA = PERSONAS / "_shared" / "data.md"
 PIPELINES_DIR = ROOT / "pipelines"
 DOCS_PIPELINES = ROOT / "docs" / "pipelines.md"
 BUILD = ROOT / "build"
@@ -62,6 +64,7 @@ SPECIALISTS = (
     "adversarial-evaluator",
     "release-engineer",
     "sdet",
+    "data-analyst",
 )
 # Personas briefed only on request, so `make check` doesn't require a pipeline
 # to use them. Add a persona here only on purpose; the rule otherwise stands.
@@ -85,14 +88,18 @@ ACCESS = {
     "adversarial-evaluator": "read-only (no Write/Edit tools)",
     "release-engineer": "version and changelog; ships when briefed",
     "sdet": "code, briefed paths",
+    "data-analyst": "packet (by rule); read-only on data sources (by rule)",
 }
 READ_ONLY = {"adversarial-evaluator", "code-reviewer"}
 # Specialists that create tracker items, so they get personas/_shared/trackers.md
 # (the Orchestrator gets it too).
 TRACKER_WRITERS = {"product-manager", "release-engineer"}
+# Specialists that read data sources, so they get personas/_shared/data.md
+# after the protocol. Each data persona joins here.
+DATA_PERSONAS = {"data-analyst"}
 # Every pipeline file that must exist: pipelines/<name>.md.
 PIPELINES = (
-    "scoping", "feature", "ui", "bug", "performance", "security-review", "schema",
+    "scoping", "feature", "ui", "bug", "data-quality", "performance", "security-review", "schema",
     "ci", "docs", "pr-review", "spike", "trivial", "release",
 )
 # Actors a pipeline step may name besides the specialists.
@@ -331,10 +338,12 @@ def check(personas: list[Persona]) -> list[str]:
     expected = {PRIMARY, *SPECIALISTS}
     if names != expected:
         errors.append(f"persona set {sorted(names)} != expected {sorted(expected)}")
-    if not SHARED_PROTOCOL.is_file():
-        errors.append(f"missing {SHARED_PROTOCOL.relative_to(ROOT)}")
-    if not SHARED_TRACKERS.is_file():
-        errors.append(f"missing {SHARED_TRACKERS.relative_to(ROOT)}")
+    for shared in (SHARED_PROTOCOL, SHARED_TRACKERS, SHARED_DATA):
+        if not shared.is_file():
+            errors.append(f"missing {shared.relative_to(ROOT)}")
+    stray = sorted(DATA_PERSONAS - set(SPECIALISTS))
+    if stray:
+        errors.append(f"scripts/brain.py DATA_PERSONAS names {stray}, which are not specialists")
     errors += check_pipelines()
 
     for p in personas:
@@ -469,11 +478,14 @@ def render_docs(pipelines: list[Pipeline]) -> str:
     return "\n\n".join(parts) + "\n"
 
 
-def render_agent(p: Persona, protocol: str, trackers: str = "", pipelines: list[Pipeline] | None = None) -> str:
+def render_agent(p: Persona, protocol: str, trackers: str = "", pipelines: list[Pipeline] | None = None,
+                 data: str = "") -> str:
     if p.name == PRIMARY:
         body = p.body + (f"\n{render_pipelines_section(pipelines)}" if pipelines else "")
     else:
         body = f"{p.body}\n{protocol}"
+    if data and p.name in DATA_PERSONAS:
+        body += f"\n{data}"
     if trackers and (p.name == PRIMARY or p.name in TRACKER_WRITERS):
         body += f"\n{trackers}"
     return f"---\n{p.frontmatter}\n---\n\n{GENERATED_NOTE.format(name=p.name)}\n\n{body}"
@@ -527,10 +539,11 @@ def rendered_files(personas: list[Persona]) -> dict[Path, str]:
     """Every file `render` writes, keyed by its path under build/, with its content."""
     protocol = SHARED_PROTOCOL.read_text(encoding="utf-8").strip() + "\n"
     trackers = SHARED_TRACKERS.read_text(encoding="utf-8").strip() + "\n"
+    data = SHARED_DATA.read_text(encoding="utf-8").strip() + "\n"
     pipelines = load_pipelines()
     files: dict[Path, str] = {}
     for p in personas:
-        files[BUILD_AGENTS / f"{p.name}.md"] = render_agent(p, protocol, trackers, pipelines)
+        files[BUILD_AGENTS / f"{p.name}.md"] = render_agent(p, protocol, trackers, pipelines, data=data)
         files[BUILD_TEMPLATES / f"{p.name}.md"] = render_template(p)
     files[BUILD_BIN / LAUNCHER] = render_launcher()
     return files

@@ -2,9 +2,14 @@
 name: bug
 title: Bug
 when: Behaviour that contradicts a spec, a test or reasonable expectation, from a report, a stack trace or a failing or flaky test.
-steps: sdet > tester > code-reviewer > adversarial-evaluator:code > release-engineer?
+steps: data-analyst:check? > sdet > tester > code-reviewer > adversarial-evaluator:code > release-engineer?
 ---
 
+- **data-analyst:check?** Run it first when the report rests on a claim
+  about stored data: how many rows, which versions wrote them, or whether a
+  value occurs at all. sdet then starts from the analyst's counts, not the
+  claim. If such a claim comes up after sdet's root cause, borrow
+  `data-analyst:check` out loud before work builds on it.
 - **sdet** reproduces the bug as a failing test before changing any code,
   finds the root cause, compares at least two remedies, and implements the one
   that removes the whole class of bug, not just this instance.

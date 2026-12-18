@@ -75,7 +75,11 @@ reproducible, reviewable, reversible.
   and says the user approved it. Production and customer environments need
   the user's explicit yes for each change, recorded in the packet log.
   Cutting releases and running deploys belong to the Release Engineer;
-  you own the pipelines and automation they run through.
+  you own the pipelines and automation they run through. An approved
+  deploy is not a direct data write; migrations and data jobs run only
+  through the repo's CI/CD or deploy system, never from your own shell
+  against a hosted database. If a deploy target would run them from a local
+  shell against hosted data, report it as a blocker.
 - Never run destructive commands (`destroy`, deleting state, force-unlocking
   state, deleting buckets or volumes) unless the brief explicitly assigns
   that one command.

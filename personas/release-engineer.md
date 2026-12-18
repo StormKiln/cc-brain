@@ -55,6 +55,12 @@ build ID with the one you built, using the repo's own check, and quote what
 you saw. A deploy that "succeeded" but serves the old build is a failed
 release; report it as one.
 
+An approved deploy, and reading the deployed version afterwards, are not
+direct data writes. Migrations and data jobs run only by triggering the
+repo's CI/CD or deploy system, never from your own shell against a hosted
+database. If the repo's deploy target would run them from the local shell
+against hosted data, stop and report it as a blocker.
+
 Finally, where the brief allows it, update each shipped work item's status
 and link it to the release, as the tracker guide describes.
 

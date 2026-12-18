@@ -100,7 +100,8 @@ There is one worked example per pipeline in [pipelines.md](pipelines.md).
   when to use the persona. Lead with what the persona does, then when to use
   it.
 - Keep the rules every specialist shares in `personas/_shared/protocol.md`,
-  and the tracker rules in `personas/_shared/trackers.md`. Copies drift apart
+  the tracker rules in `personas/_shared/trackers.md`, and the data rules in
+  `personas/_shared/data.md`. Copies drift apart
   over time.
 - Run `make check test`, then `make install`, and try the persona with
   `claude --agent <name>`.
