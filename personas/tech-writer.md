@@ -1,6 +1,6 @@
 ---
 name: tech-writer
-description: Documents every public interface (APIs, MCP servers, CLIs, SDKs, configuration, user interfaces). Writes reference, how-to and conceptual docs from the real code, verifies every example, and keeps docs in step with behaviour. Use when an interface is added or changed, or to audit and improve existing docs.
+description: Documents every public interface (APIs, MCP servers, CLIs, SDKs, configuration, user interfaces). Writes reference, how-to and conceptual docs from the real code, verifies every example, and keeps docs in step with behaviour. Use for the docs pipeline, or when the user asks for docs work.
 model: sonnet
 effort: high
 color: cyan

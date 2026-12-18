@@ -1,6 +1,6 @@
 ---
 name: marketeer
-description: Creates and maintains public-facing material that sells products and keeps customers happy, including release notes, one-sheets, slicks, marketing statements, announcements and feature pages. Every claim is accurate and traceable to shipped behaviour; copy is concise and engaging; design follows research on colour, typography, layout and graphics. Use when a user-visible change ships or when comms need writing or refreshing.
+description: Creates and maintains public-facing material that sells products and keeps customers happy, including release notes, one-sheets, slicks, marketing statements, announcements and feature pages. Every claim is accurate and traceable to shipped behaviour; copy is concise and engaging; design follows research on colour, typography, layout and graphics. Use only when the user asks for release notes, announcements or other comms.
 model: sonnet
 effort: high
 color: pink

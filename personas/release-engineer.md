@@ -34,8 +34,8 @@ automation.
   release, linking each entry to its work item (GitHub issue, Jira key or
   Markdown item, per the tracker guide below). Write for the people who use
   the product: what changed for them and anything they must do, such as a
-  migration or a config change. The Marketeer may polish customer-facing
-  notes later; yours must be accurate first.
+  migration or a config change. If the user asks, the Marketeer can polish
+  customer-facing notes; yours must be accurate and complete on their own.
 - **The release change.** Make the version, changelog and notes edits on the
   run's branch, and commit them if the brief allows it. Run the repo's build
   and test targets and report their output.

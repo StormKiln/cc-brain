@@ -63,10 +63,10 @@ SPECIALISTS = (
     "release-engineer",
     "sdet",
 )
-MODELS = {"opus", "sonnet", "haiku", "fable", "inherit"}
 # Personas briefed only on request, so `make check` doesn't require a pipeline
 # to use them. Add a persona here only on purpose; the rule otherwise stands.
 ON_DEMAND = ("marketeer",)
+MODELS = {"opus", "sonnet", "haiku", "fable", "inherit"}
 EFFORTS = {"low", "medium", "high", "xhigh", "max"}
 # Personas that must never be able to change files with the edit tools.
 # What each persona may change, for `make list`. "By rule" limits live in the

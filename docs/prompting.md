@@ -1,11 +1,11 @@
 # Writing prompts for cc-brain
 
 Every persona file and every brief the Orchestrator writes is a prompt for a
-current Claude model. Each persona's `model:` field says which: the
-Orchestrator and every persona currently run on Sonnet 5.5 to keep token use
-down. This page is the house style for both, distilled
-from Anthropic's guidance (sources at the end). Use it when you change a
-persona or a pipeline, and when you judge a brief.
+current Claude model. Each persona's `model:` field says which. Every
+persona, the Orchestrator included, runs on Sonnet 5.5 to keep token use
+down. This page is the house style for both, distilled from Anthropic's
+guidance (sources at the end). Use it when you change a persona or a
+pipeline, and when you judge a brief.
 
 ## Principles
 
@@ -32,8 +32,8 @@ prohibitions that encode a real constraint, with the reason, and rewrite the
 rest as what to do.
 
 **Don't ask for generic diligence.** "Be thorough", "don't be lazy" and
-"double-check your work" add cost and change little on current models; Opus
-5.5 checks its own work unprompted. A *specific* check stays, such as "the
+"double-check your work" add cost and change little on current Claude
+models. A *specific* check stays, such as "the
 import script exits 0 on partial failure, so read its log", and so do the
 review gates a person designed, like this team's.
 

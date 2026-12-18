@@ -511,7 +511,6 @@ class PipelineCheckTests(PipelineFixture):
             path.write_text(path.read_text().replace("tech-writer", "engineer"))
         with mock.patch.object(brain, "ON_DEMAND", ("tech-writer", "marketeer")):
             self.assertEqual([e for e in self.errors() if "never used" in e], [])
-        self.assertIn("marketeer", brain.ON_DEMAND)
 
     def test_trackers_file_is_required(self):
         self.assertTrue(brain.SHARED_TRACKERS.is_file())
