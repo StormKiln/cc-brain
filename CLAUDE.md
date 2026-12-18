@@ -11,7 +11,8 @@ Personas, guidance and tooling for multi-agent work with Claude Code and herdr.
 - If you add or rename a persona, update `SPECIALISTS` and `ACCESS` in `scripts/brain.py`,
   the Orchestrator's `Agent(...)` list and roster, `personas/README.md`, and
   the tests, and add the persona to at least one pipeline (`make check` fails
-  for a persona no pipeline uses).
+  for a persona no pipeline uses), unless it is briefed only on request, in
+  which case list it in `ON_DEMAND` in `scripts/brain.py`.
 - `pipelines/*.md` is the source of truth for pipelines. `docs/pipelines.md`
   is generated from it: run `make docs`, never edit it by hand.
 - Docs describe what was verified; say which versions they were checked
