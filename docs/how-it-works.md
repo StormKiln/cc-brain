@@ -138,6 +138,13 @@ into a blocked persona to get past it.
 Both use the same persona files and the same briefs, so the team behaves the
 same either way.
 
+Under herdr, a persona's report wakes the Orchestrator as a message. In case
+one is lost, the Orchestrator also checks `hc ls --all` on every wake and keeps
+one `hc wait --children any` running in the background while personas work.
+That wait ends by itself on the next news, when no persona is left, or at its
+timeout (checked against `hc` 0.1.23), so there is no watcher script to ship
+or clean up.
+
 ## Why one source file per persona
 
 Each persona is written once, in `personas/`. The build adds the shared
